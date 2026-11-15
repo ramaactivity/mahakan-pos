@@ -213,6 +213,8 @@ export const AUDIT_EVENT_TYPES = [
   "investor_module.wipe",
   "pengelola.create",
   "pengelola.update",
+  "party_document.upload",
+  "party_document.delete",
   "pengelola.delete",
   /* Sesi AE-80 follow-up — bulk import CSV. */
   "pengelola.import",
@@ -454,6 +456,7 @@ export type AuditEntityType =
   /* Sesi AE-63 — Modal & Dividen */
   | "investor"
   | "pengelola"
+  | "party_document"
   | "capital_movement"
   | "profit_distribution"
   | "profit_distribution_line"

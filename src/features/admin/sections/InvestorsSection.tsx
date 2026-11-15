@@ -6,6 +6,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   Banknote,
   ChevronRight,
+  FolderOpen,
   ListChecks,
   Pencil,
   PlayCircle,
@@ -69,6 +70,8 @@ import { DistributionPreviewModal } from "./investors/DistributionPreviewModal";
 /* Sesi AE-80 — Tab baru untuk modal-dividen v2. */
 import { BalancesTab } from "./investors/BalancesTab";
 import { CreditorsTab } from "./investors/CreditorsTab";
+import { PartyDocsButton, PartyDocsModal } from "./investors/PartyDocsModal";
+import { countPartyDocuments, getContractsFolderLink } from "@/features/party-documents";
 import { ShareTransactionsTab } from "./investors/ShareTransactionsTab";
 
 type Tab =
@@ -121,6 +124,8 @@ export function InvestorsSection({ viewerRole }: InvestorsSectionProps) {
   const canCompute = hasPermission(viewerRole, "distribution.compute");
 
   const isOwner = viewerRole === "owner";
+  /* Sesi AE-264 — dokumen kontrak & KTP: owner saja. */
+  const canDocs = hasPermission(viewerRole, "party_document.manage");
 
   return (
     <div className="p-6 space-y-4">
@@ -137,6 +142,7 @@ export function InvestorsSection({ viewerRole }: InvestorsSectionProps) {
         <div className="flex flex-wrap items-center gap-2">
           {/* Sesi AE-231 — unduh SELURUH data modul (semua tab) jadi satu
             * berkas Excel bertata rias, beserta rumus yang hidup. */}
+          {canDocs ? <ContractsFolderButton /> : null}
           <ExportWorkbookButton build={downloadInvestorWorkbook} />
           {canManage ? <MasterImportButton /> : null}
           <WipeModuleButton isOwner={isOwner} />
@@ -162,15 +168,15 @@ export function InvestorsSection({ viewerRole }: InvestorsSectionProps) {
       </div>
 
       {tab === "investors" ? (
-        <InvestorsTab canManage={canManage} />
+        <InvestorsTab canManage={canManage} canDocs={canDocs} />
       ) : tab === "pengelola" ? (
-        <PengelolaTab canManage={canManagePengelola} />
+        <PengelolaTab canManage={canManagePengelola} canDocs={canDocs} />
       ) : tab === "share_transactions" ? (
         <ShareTransactionsTab canManage={canApproveDistribution} />
       ) : tab === "balances" ? (
         <BalancesTab canManage={canApproveDistribution} />
       ) : tab === "creditors" ? (
-        <CreditorsTab canManage={canApproveDistribution} />
+        <CreditorsTab canManage={canApproveDistribution} canDocs={canDocs} />
       ) : tab === "distribution" ? (
         <DistributionTab
           canCompute={canCompute}
@@ -185,8 +191,10 @@ export function InvestorsSection({ viewerRole }: InvestorsSectionProps) {
 
 /* ─────────────────────────── INVESTOR TAB ─────────────────────────── */
 
-function InvestorsTab({ canManage }: { canManage: boolean }) {
+function InvestorsTab({ canManage, canDocs }: { canManage: boolean; canDocs: boolean }) {
   const qc = useQueryClient();
+  const [docsFor, setDocsFor] = useState<{ id: string; fullName: string } | null>(null);
+  const docCounts = usePartyDocCounts("investor", canDocs);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<InvestorStatus | "all">(
     "active",
@@ -410,6 +418,8 @@ function InvestorsTab({ canManage }: { canManage: boolean }) {
           onEdit={setEditing}
           onDelete={handleDelete}
           highlightedId={highlightedId}
+          docCounts={canDocs ? docCounts.data ?? {} : null}
+          onDocs={setDocsFor}
         />
       )}
 
@@ -437,14 +447,23 @@ function InvestorsTab({ canManage }: { canManage: boolean }) {
         onClose={() => setImportOpen(false)}
         onImported={refresh}
       />
+      <PartyDocsModal
+        open={docsFor !== null}
+        partyType="investor"
+        party={docsFor}
+        onClose={() => setDocsFor(null)}
+        onChanged={() => void docCounts.refetch()}
+      />
     </div>
   );
 }
 
 /* ─────────────────────────── PENGELOLA TAB ─────────────────────────── */
 
-function PengelolaTab({ canManage }: { canManage: boolean }) {
+function PengelolaTab({ canManage, canDocs }: { canManage: boolean; canDocs: boolean }) {
   const qc = useQueryClient();
+  const [docsFor, setDocsFor] = useState<{ id: string; fullName: string } | null>(null);
+  const docCounts = usePartyDocCounts("pengelola", canDocs);
   const [editing, setEditing] = useState<Pengelola | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -573,6 +592,8 @@ function PengelolaTab({ canManage }: { canManage: boolean }) {
                   canManage={canManage}
                   onEdit={setEditing}
                   onDelete={handleDelete}
+                  docCount={canDocs ? docCounts.data?.[p.id] ?? 0 : null}
+                  onDocs={setDocsFor}
                 />
               ))}
             </tbody>
@@ -593,6 +614,13 @@ function PengelolaTab({ canManage }: { canManage: boolean }) {
         open={importOpen}
         onClose={() => setImportOpen(false)}
         onImported={refresh}
+      />
+      <PartyDocsModal
+        open={docsFor !== null}
+        partyType="pengelola"
+        party={docsFor}
+        onClose={() => setDocsFor(null)}
+        onChanged={() => void docCounts.refetch()}
       />
     </div>
   );
@@ -890,7 +918,7 @@ function toInvestorWithStats(view: InvestorRowView): InvestorWithStats {
 /* Grid column template: align header + body rows. Tailwind arbitrary value
  * supaya className stable (memo-friendly), tidak via style object. */
 const INVESTOR_COLS =
-  "grid-cols-[minmax(200px,1.6fr)_minmax(120px,1fr)_140px_180px_140px_110px_100px]";
+  "grid-cols-[minmax(200px,1.6fr)_minmax(120px,1fr)_140px_180px_140px_110px_150px]";
 
 const InvestorRow = memo(function InvestorRow({
   inv,
@@ -898,11 +926,16 @@ const InvestorRow = memo(function InvestorRow({
   onEdit,
   onDelete,
   highlighted,
+  docCount,
+  onDocs,
 }: {
   inv: InvestorRowView;
   canManage: boolean;
   onEdit: (inv: InvestorWithStats) => void;
   onDelete: (inv: InvestorWithStats) => void;
+  /** Sesi AE-264 — null = penonton bukan owner (tombol Dokumen disembunyikan). */
+  docCount: number | null;
+  onDocs: (p: { id: string; fullName: string }) => void;
   /** Sesi AE-68 — kalau true, row di-highlight 3 detik setelah save. */
   highlighted?: boolean;
 }) {
@@ -960,8 +993,17 @@ const InvestorRow = memo(function InvestorRow({
         <StatusBadge status={inv.status} />
       </div>
       <div role="cell" className="px-3 py-2 text-right">
-        {canManage ? (
+        {canManage || docCount !== null ? (
           <div className="flex justify-end gap-1">
+            {docCount !== null ? (
+              <PartyDocsButton
+                count={docCount}
+                name={inv.fullName}
+                onClick={() => onDocs({ id: inv.id, fullName: inv.fullName })}
+              />
+            ) : null}
+            {canManage ? (
+            <>
             <Button
               variant="ghost"
               size="sm"
@@ -979,6 +1021,8 @@ const InvestorRow = memo(function InvestorRow({
             >
               <Trash2 className="size-3.5" />
             </Button>
+            </>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -1003,12 +1047,17 @@ function VirtualInvestorList({
   onEdit,
   onDelete,
   highlightedId,
+  docCounts,
+  onDocs,
 }: {
   investors: InvestorRowView[];
   canManage: boolean;
   onEdit: (inv: InvestorWithStats) => void;
   onDelete: (inv: InvestorWithStats) => void;
   highlightedId?: string | null;
+  /** Sesi AE-264 — null = bukan owner, tombol Dokumen disembunyikan. */
+  docCounts: Record<string, number> | null;
+  onDocs: (p: { id: string; fullName: string }) => void;
 }) {
   const parentRef = useRef<HTMLDivElement>(null);
   const virtualizer = useVirtualizer({
@@ -1084,6 +1133,8 @@ function VirtualInvestorList({
                   canManage={canManage}
                   onEdit={onEdit}
                   onDelete={onDelete}
+                  docCount={docCounts ? docCounts[inv.id] ?? 0 : null}
+                  onDocs={onDocs}
                   highlighted={highlightedId === inv.id}
                 />
               </div>
@@ -1102,11 +1153,15 @@ const PengelolaRow = memo(function PengelolaRow({
   canManage,
   onEdit,
   onDelete,
+  docCount,
+  onDocs,
 }: {
   p: PengelolaWithStats;
   canManage: boolean;
   onEdit: (p: PengelolaWithStats) => void;
   onDelete: (p: PengelolaWithStats) => void;
+  docCount: number | null;
+  onDocs: (p: { id: string; fullName: string }) => void;
 }) {
   return (
     <tr className="transition-colors hover:bg-neutral-50">
@@ -1145,8 +1200,17 @@ const PengelolaRow = memo(function PengelolaRow({
         <StatusBadge status={p.status} />
       </td>
       <td className="px-3 py-2 text-right">
-        {canManage ? (
+        {canManage || docCount !== null ? (
           <div className="flex justify-end gap-1">
+            {docCount !== null ? (
+              <PartyDocsButton
+                count={docCount}
+                name={p.fullName}
+                onClick={() => onDocs({ id: p.id, fullName: p.fullName })}
+              />
+            ) : null}
+            {canManage ? (
+            <>
             <Button
               variant="ghost"
               size="sm"
@@ -1164,6 +1228,8 @@ const PengelolaRow = memo(function PengelolaRow({
             >
               <Trash2 className="size-3.5" />
             </Button>
+            </>
+            ) : null}
           </div>
         ) : null}
       </td>
@@ -1223,3 +1289,42 @@ function StatTile({
   );
 }
 
+
+/* ─────────────────────────── DOKUMEN KONTRAK (AE-264) ─────────────────────────── */
+
+function usePartyDocCounts(partyType: "investor" | "pengelola", enabled: boolean) {
+  return useQuery({
+    queryKey: ["party-doc-counts", partyType],
+    queryFn: async () => {
+      const res = await countPartyDocuments(partyType);
+      if (!isOk(res)) throw new Error(res.error.message);
+      return res.data;
+    },
+    enabled,
+    staleTime: 60 * 1000,
+  });
+}
+
+/** Buka folder Drive berisi semua kontrak. Tab dibuka lebih dulu (sinkron
+ * dengan klik) supaya tidak diblokir pemblokir pop-up saat menunggu server. */
+function ContractsFolderButton() {
+  const [loading, setLoading] = useState(false);
+  async function open() {
+    const tab = window.open("", "_blank");
+    setLoading(true);
+    const res = await getContractsFolderLink();
+    setLoading(false);
+    if (!isOk(res)) {
+      tab?.close();
+      toast.error(res.error.message);
+      return;
+    }
+    if (tab) tab.location.href = res.data.url;
+    else window.location.href = res.data.url;
+  }
+  return (
+    <Button variant="outline" onClick={open} loading={loading}>
+      <FolderOpen className="mr-1.5 size-4" aria-hidden /> Folder kontrak
+    </Button>
+  );
+}

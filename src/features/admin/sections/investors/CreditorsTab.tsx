@@ -46,13 +46,29 @@ import { ConvertInvestorToCreditorModal } from "./ConvertInvestorToCreditorModal
 import { CreditorFormModal } from "./CreditorFormModal";
 import { CreditorImportWizard } from "./CreditorImportWizard";
 import { CreditorRepaymentModal } from "./CreditorRepaymentModal";
+import { PartyDocsButton, PartyDocsModal } from "./PartyDocsModal";
+import { countPartyDocuments, isOk as isDocOk } from "@/features/party-documents";
 
 interface CreditorsTabProps {
   canManage: boolean;
+  /** Sesi AE-264 — owner: tombol Dokumen (kontrak, KTP) per kreditur. */
+  canDocs?: boolean;
 }
 
-export function CreditorsTab({ canManage }: CreditorsTabProps) {
+export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) {
   const queryClient = useQueryClient();
+  const [docsFor, setDocsFor] = useState<{ id: string; fullName: string } | null>(null);
+  const docCounts = useQuery({
+    queryKey: ["party-doc-counts", "creditor"],
+    queryFn: async () => {
+      const res = await countPartyDocuments("creditor");
+      if (!isDocOk(res)) throw new Error(res.error.message);
+      return res.data;
+    },
+    enabled: canDocs,
+    staleTime: 60 * 1000,
+  });
+  const showActions = canManage || canDocs;
   /* Sesi AE-184 — default "all" supaya kreditur yang sudah lunas ikut
    * kelihatan sejak halaman dibuka. Dengan default "active", riwayat
    * pelunasan seolah hilang padahal cuma tersaring. */
@@ -312,7 +328,7 @@ export function CreditorsTab({ canManage }: CreditorsTabProps) {
                     <th className="px-3 py-2 text-right">Sisa Hutang</th>
                     <th className="px-3 py-2 text-right">Bunga</th>
                     <th className="px-3 py-2 text-left">Status</th>
-                    {canManage ? (
+                    {showActions ? (
                       <th className="px-3 py-2 text-right">Aksi</th>
                     ) : null}
                   </tr>
@@ -375,10 +391,18 @@ export function CreditorsTab({ canManage }: CreditorsTabProps) {
                               : "Default ⚠"}
                         </Badge>
                       </td>
-                      {canManage ? (
+                      {showActions ? (
                         <td className="px-3 py-2 text-right">
                           <div className="flex justify-end gap-1">
-                            {c.status === "active" &&
+                            {canDocs ? (
+                              <PartyDocsButton
+                                count={docCounts.data?.[c.id] ?? 0}
+                                name={c.fullName}
+                                onClick={() => setDocsFor({ id: c.id, fullName: c.fullName })}
+                              />
+                            ) : null}
+                            {canManage &&
+                            c.status === "active" &&
                             c.principalOutstanding > 0 ? (
                               <Button
                                 size="sm"
@@ -389,23 +413,27 @@ export function CreditorsTab({ canManage }: CreditorsTabProps) {
                                 Cicil
                               </Button>
                             ) : null}
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => setFormTarget(c)}
-                              title="Edit"
-                            >
-                              <Pencil className="size-3" />
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => handleDelete(c)}
-                              className="text-danger-600 hover:bg-danger-50"
-                              title="Hapus"
-                            >
-                              <Trash2 className="size-3" />
-                            </Button>
+                            {canManage ? (
+                              <>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => setFormTarget(c)}
+                                  title="Edit"
+                                >
+                                  <Pencil className="size-3" />
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => handleDelete(c)}
+                                  className="text-danger-600 hover:bg-danger-50"
+                                  title="Hapus"
+                                >
+                                  <Trash2 className="size-3" />
+                                </Button>
+                              </>
+                            ) : null}
                           </div>
                         </td>
                       ) : null}
@@ -651,6 +679,13 @@ export function CreditorsTab({ canManage }: CreditorsTabProps) {
           />
         </div>
       </Modal>
+      <PartyDocsModal
+        open={docsFor !== null}
+        partyType="creditor"
+        party={docsFor}
+        onClose={() => setDocsFor(null)}
+        onChanged={() => void docCounts.refetch()}
+      />
     </div>
   );
 }

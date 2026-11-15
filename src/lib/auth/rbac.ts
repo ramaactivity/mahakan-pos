@@ -226,6 +226,10 @@ export const permissions = {
   "investor.import": ["owner"],
   "pengelola.view": ["owner", "manager"],
   "pengelola.manage": ["owner"],
+  /* Sesi AE-264 — kontrak & KTP investor/pengelola/kreditur: owner saja
+   * (data identitas pribadi; manager bisa lihat daftar investor tapi tidak
+   * dokumennya). */
+  "party_document.manage": ["owner"],
   "distribution.view": ["owner", "manager"],
   "distribution.compute": ["owner", "manager"],
   "distribution.approve": ["owner"],

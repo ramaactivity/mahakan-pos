@@ -38,6 +38,7 @@ export * from "./employee_advances";
 export * from "./historical";
 export * from "./investors";
 export * from "./pengelola";
+export * from "./party_documents";
 export * from "./capital_movements";
 export * from "./profit_distributions";
 export * from "./investor_statement_emails";

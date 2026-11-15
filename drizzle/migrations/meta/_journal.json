@@ -764,6 +764,13 @@
       "when": 1791735380624,
       "tag": "0108_daily_market_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1794760422425,
+      "tag": "0109_party_documents",
+      "breakpoints": true
     }
   ]
 }

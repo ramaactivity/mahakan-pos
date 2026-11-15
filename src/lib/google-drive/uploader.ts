@@ -64,6 +64,8 @@ const MODULE_ROOT_FOLDER: Record<UploadModule, string> = {
   nota_archive: "ARSIP NOTA",
   /* Sesi AE-206 — bukti transaksi/transfer untuk jurnal manual. */
   journal: "BUKTI JURNAL",
+  /* Sesi AE-264 — kontrak & KTP investor/pengelola/kreditur (PRIVAT). */
+  contract: "KONTRAK & DOKUMEN MAHAKAN",
 };
 
 export type UploadModule =
@@ -73,7 +75,8 @@ export type UploadModule =
   | "attendance"
   | "setoran"
   | "nota_archive"
-  | "journal";
+  | "journal"
+  | "contract";
 
 let _drive: drive_v3.Drive | null = null;
 
@@ -95,6 +98,10 @@ function getDrive(): drive_v3.Drive {
 
 /** Resolve the parent under which module subfolders are created. */
 function getModuleParent(module: UploadModule): string {
+  /* Sesi AE-264 — kontrak & KTP sengaja di akar My Drive, BUKAN di bawah
+   * folder MAHAKAN COFFEE: izin "siapa saja dengan link" folder induk ikut
+   * turun ke isinya, jadi KTP investor bisa ikut terbuka. */
+  if (module === "contract") return "root";
   const root = process.env.GOOGLE_DRIVE_ROOT_PARENT_ID;
   if (root) return root;
   // Backward-compat: legacy single-purpose env var works only for purchase.
@@ -177,6 +184,20 @@ async function resolveTargetFolder(
     return {
       folderId: empFolder,
       pathLabel: `${moduleRootName}/${empFolderName}`,
+    };
+  }
+
+  if (module === "contract") {
+    // KONTRAK & DOKUMEN MAHAKAN/{Investor|Pengelola|Kreditur}/{Nama (id8)}/
+    if (!ctx.partyGroup || !ctx.partyName || !ctx.partyId)
+      throw new Error("partyGroup + partyName + partyId wajib untuk contract");
+    const groupFolder = await findOrCreateFolder(d, ctx.partyGroup, moduleRoot);
+    const safeName = ctx.partyName.replace(/[\\/?*<>:|"]/g, "_").slice(0, 80);
+    const partyFolderName = `${safeName} (${ctx.partyId.slice(0, 8)})`;
+    const partyFolder = await findOrCreateFolder(d, partyFolderName, groupFolder);
+    return {
+      folderId: partyFolder,
+      pathLabel: `${moduleRootName}/${ctx.partyGroup}/${partyFolderName}`,
     };
   }
 
@@ -279,6 +300,12 @@ interface UploadContext {
   employeeName?: string;
   /** Required for nota_archive — drives kategori subfolder name. */
   category?: string;
+  /** Required for contract — "Investor" | "Pengelola" | "Kreditur". */
+  partyGroup?: string;
+  /** Required for contract — nama pihak (dari DB, bukan dari klien). */
+  partyName?: string;
+  /** Required for contract — id pihak, 8 karakter pertama jadi pembeda nama kembar. */
+  partyId?: string;
 }
 
 export interface UploadOpts {
@@ -292,6 +319,9 @@ export interface UploadOpts {
    * convention. Use buildFriendlyFilename() helper untuk consistent
    * naming convention across modules. */
   customFilename?: string;
+  /** Sesi AE-264 — true = file & folder TIDAK dibuka untuk "siapa saja
+   * dengan link" (KTP, kontrak). Dibuka lewat route server ber-RBAC. */
+  private?: boolean;
 }
 
 export interface DriveUploadResult {
@@ -367,11 +397,13 @@ export async function uploadToDrive(
   // non-owner readers. Re-fetch after permission grant guarantees the
   // shareable URL is propagated.
   const [, meta] = await Promise.all([
-    d.permissions.create({
-      fileId,
-      requestBody: { role: "reader", type: "anyone" },
-      supportsAllDrives: true,
-    }),
+    opts.private
+      ? Promise.resolve(null)
+      : d.permissions.create({
+          fileId,
+          requestBody: { role: "reader", type: "anyone" },
+          supportsAllDrives: true,
+        }),
     d.files.get({
       fileId,
       fields: "webViewLink",
@@ -385,14 +417,16 @@ export async function uploadToDrive(
    * kalau HR klik tombol "Buka folder hari ini" di Back Office, langsung
    * bisa view tanpa request access. Best-effort: kalau gagal (e.g. owner
    * sudah set folder permission manual), tidak block upload result. */
-  try {
-    await d.permissions.create({
-      fileId: folderId,
-      requestBody: { role: "reader", type: "anyone" },
-      supportsAllDrives: true,
-    });
-  } catch (permErr) {
-    console.warn("[drive] folder permission set failed (non-fatal):", permErr);
+  if (!opts.private) {
+    try {
+      await d.permissions.create({
+        fileId: folderId,
+        requestBody: { role: "reader", type: "anyone" },
+        supportsAllDrives: true,
+      });
+    } catch (permErr) {
+      console.warn("[drive] folder permission set failed (non-fatal):", permErr);
+    }
   }
 
   const folderUrl = `https://drive.google.com/drive/folders/${folderId}`;
@@ -400,6 +434,75 @@ export async function uploadToDrive(
 }
 
 export { buildFriendlyFilename } from "./filename";
+
+/** Sesi AE-264 — modul contract cukup OAuth (foldernya di akar My Drive). */
+export function isDriveOAuthConfigured(): boolean {
+  return Boolean(
+    process.env.GOOGLE_OAUTH_CLIENT_ID &&
+      process.env.GOOGLE_OAUTH_CLIENT_SECRET &&
+      process.env.GOOGLE_OAUTH_REFRESH_TOKEN,
+  );
+}
+
+/**
+ * Sesi AE-264 — folder induk kontrak, dibagikan (lihat saja, tanpa email
+ * pemberitahuan) ke email yang diberikan. Folder TIDAK pernah dibuka untuk
+ * "siapa saja dengan link". Email yang sudah punya akses dilewati Drive.
+ */
+export async function ensureContractRootShared(
+  emails: string[],
+): Promise<{ folderId: string; url: string }> {
+  const d = getDrive();
+  const folderId = await findOrCreateFolder(
+    d,
+    MODULE_ROOT_FOLDER.contract,
+    getModuleParent("contract"),
+  );
+  const existing = await d.permissions.list({
+    fileId: folderId,
+    fields: "permissions(emailAddress)",
+    supportsAllDrives: true,
+  });
+  const have = new Set(
+    (existing.data.permissions ?? [])
+      .map((p) => p.emailAddress?.toLowerCase())
+      .filter(Boolean),
+  );
+  for (const email of emails) {
+    if (have.has(email.toLowerCase())) continue;
+    try {
+      await d.permissions.create({
+        fileId: folderId,
+        sendNotificationEmail: false,
+        requestBody: { role: "reader", type: "user", emailAddress: email },
+        supportsAllDrives: true,
+      });
+    } catch (e) {
+      console.warn(`[drive] share contract root to ${email} failed:`, e);
+    }
+  }
+  return { folderId, url: `https://drive.google.com/drive/folders/${folderId}` };
+}
+
+/** Sesi AE-264 — unduh isi file (untuk disajikan route server ber-RBAC). */
+export async function downloadDriveFile(fileId: string): Promise<Buffer> {
+  const d = getDrive();
+  const res = await d.files.get(
+    { fileId, alt: "media", supportsAllDrives: true },
+    { responseType: "arraybuffer" },
+  );
+  return Buffer.from(res.data as ArrayBuffer);
+}
+
+/** Sesi AE-264 — pindahkan ke Sampah Drive (bisa dipulihkan 30 hari). */
+export async function trashDriveFile(fileId: string): Promise<void> {
+  const d = getDrive();
+  await d.files.update({
+    fileId,
+    requestBody: { trashed: true },
+    supportsAllDrives: true,
+  });
+}
 
 export function isDriveConfigured(): boolean {
   const hasOAuth = Boolean(
