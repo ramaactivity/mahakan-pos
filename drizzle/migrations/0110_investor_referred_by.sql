@@ -1,0 +1,2 @@
+ALTER TABLE "investors" ADD COLUMN "referred_by_pengelola_id" uuid;--> statement-breakpoint
+ALTER TABLE "investors" ADD CONSTRAINT "investors_referred_by_pengelola_id_pengelola_id_fk" FOREIGN KEY ("referred_by_pengelola_id") REFERENCES "public"."pengelola"("id") ON DELETE no action ON UPDATE no action;

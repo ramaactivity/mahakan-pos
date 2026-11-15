@@ -58,6 +58,7 @@ const investorBaseSchema = z.object({
     .transform((v) => (v ? v : null)),
   occupation: optionalText(80),
   igHandle: optionalText(60),
+  referredByPengelolaId: z.uuid("Pengelola tidak valid").nullish(),
   bankName: optionalText(40),
   bankAccountNumber: optionalText(40),
   bankAccountHolderName: optionalText(120),

@@ -13,6 +13,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { outlets } from "./outlets";
 import { users } from "./users";
+import { pengelola } from "./pengelola";
 
 /**
  * Sesi AE-63a — Investor master record.
@@ -55,6 +56,10 @@ export const investors = pgTable(
     /** Instagram handle (mis. "@nadya..."). Mahakan ngirim notif via IG
      *  occasionally; field opsional tapi banyak diisi. */
     igHandle: text("ig_handle"),
+    /* Sesi AE-266 — pengelola yang mengajak investor ini bergabung (opsional). */
+    referredByPengelolaId: uuid("referred_by_pengelola_id").references(
+      () => pengelola.id,
+    ),
 
     // Bank info untuk transfer dividen
     bankName: text("bank_name"),

@@ -57,6 +57,7 @@ export interface CreateInvestorInput {
   dateOfBirth?: string | null;
   occupation?: string | null;
   igHandle?: string | null;
+  referredByPengelolaId?: string | null;
   bankName?: string | null;
   bankAccountNumber?: string | null;
   bankAccountHolderName?: string | null;

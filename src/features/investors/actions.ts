@@ -2,7 +2,7 @@
 
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { capitalMovements, investors } from "@/db/schema";
+import { capitalMovements, investors, pengelola } from "@/db/schema";
 import { auth, hasPermission } from "@/lib/auth";
 import { logAudit } from "@/lib/audit/logger";
 import { logAndSanitize } from "@/lib/server-error";
@@ -80,6 +80,22 @@ export async function getTotalModalInvestors(): Promise<
 
 // ---------- Mutations ----------
 
+/** Sesi AE-266 — "dibawa oleh" must be a live pengelola of the same outlet. */
+async function pengelolaInOutlet(outletId: string, id: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: pengelola.id })
+    .from(pengelola)
+    .where(
+      and(
+        eq(pengelola.id, id),
+        eq(pengelola.outletId, outletId),
+        isNull(pengelola.deletedAt),
+      ),
+    )
+    .limit(1);
+  return !!row;
+}
+
 export async function createInvestor(
   input: CreateInvestorInput,
 ): Promise<ApiResult<Investor>> {
@@ -95,6 +111,12 @@ export async function createInvestor(
     );
   }
   const v = parsed.data;
+  if (
+    v.referredByPengelolaId &&
+    !(await pengelolaInOutlet(session.user.outletId, v.referredByPengelolaId))
+  ) {
+    return fail("VALIDATION_ERROR", "Pengelola tidak ditemukan", "referredByPengelolaId");
+  }
 
   try {
     const [row] = await db
@@ -110,6 +132,7 @@ export async function createInvestor(
         dateOfBirth: v.dateOfBirth,
         occupation: v.occupation,
         igHandle: v.igHandle,
+        referredByPengelolaId: v.referredByPengelolaId ?? null,
         bankName: v.bankName,
         bankAccountNumber: v.bankAccountNumber,
         bankAccountHolderName: v.bankAccountHolderName,
@@ -175,6 +198,12 @@ export async function updateInvestor(
   if (!existing) return fail("NOT_FOUND", "Investor tidak ditemukan");
 
   const v = parsed.data;
+  if (
+    v.referredByPengelolaId &&
+    !(await pengelolaInOutlet(session.user.outletId, v.referredByPengelolaId))
+  ) {
+    return fail("VALIDATION_ERROR", "Pengelola tidak ditemukan", "referredByPengelolaId");
+  }
   /* Exit semantics: kalau status='exited' & exitedAt belum di-set,
    * server stamp current time. */
   const exitedAt =
@@ -218,8 +247,13 @@ export async function updateInvestor(
         before: {
           modalDisetor: existing.modalDisetor,
           status: existing.status,
+          referredByPengelolaId: existing.referredByPengelolaId,
         },
-        after: { modalDisetor: row.modalDisetor, status: row.status },
+        after: {
+          modalDisetor: row.modalDisetor,
+          status: row.status,
+          referredByPengelolaId: row.referredByPengelolaId,
+        },
       },
       metadata: {
         outletId: session.user.outletId,

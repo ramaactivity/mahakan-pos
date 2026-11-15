@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   Button,
   Input,
@@ -16,6 +17,7 @@ import {
   type Investor,
   type InvestorStatus,
 } from "@/features/investors";
+import { listPengelola } from "@/features/pengelola";
 import { formatRupiah, parseRupiah } from "@/lib/format";
 
 /** Defensive wrapper — parseRupiah throws on empty/invalid input.
@@ -69,6 +71,24 @@ export function InvestorFormModal({
   const [modalInput, setModalInput] = useState("");
   const [status, setStatus] = useState<InvestorStatus>("active");
   const [notes, setNotes] = useState("");
+  /* Sesi AE-266 — pengelola yang mengajak investor ini. "" = belum diisi. */
+  const [referredBy, setReferredBy] = useState("");
+
+  // Same key + fetcher as the Pengelola tab, so the list is shared from cache.
+  const pengelolaQuery = useQuery({
+    queryKey: ["pengelola"],
+    queryFn: async () => {
+      const res = await listPengelola();
+      if (!isOk(res)) throw new Error(res.error.message);
+      return res.data;
+    },
+    enabled: open,
+    staleTime: 2 * 60 * 1000,
+  });
+  const referrerOptions: SelectOption[] = [
+    { value: "", label: "Belum diisi" },
+    ...(pengelolaQuery.data ?? []).map((p) => ({ value: p.id, label: p.fullName })),
+  ];
 
   useEffect(() => {
     if (!open) return;
@@ -90,6 +110,7 @@ export function InvestorFormModal({
       setModalInput(String(initial.modalDisetor ?? 0));
       setStatus(initial.status);
       setNotes(initial.notes ?? "");
+      setReferredBy(initial.referredByPengelolaId ?? "");
     } else {
       setFullName("");
       setNickname("");
@@ -106,6 +127,7 @@ export function InvestorFormModal({
       setModalInput("");
       setStatus("active");
       setNotes("");
+      setReferredBy("");
     }
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [open, initial]);
@@ -130,6 +152,7 @@ export function InvestorFormModal({
       dateOfBirth: dateOfBirth || null,
       occupation: occupation.trim() || null,
       igHandle: igHandle.trim() || null,
+      referredByPengelolaId: referredBy || null,
       bankName: bankName.trim() || null,
       bankAccountNumber: bankAccountNumber.trim() || null,
       bankAccountHolderName: bankAccountHolderName.trim() || null,
@@ -272,6 +295,18 @@ export function InvestorFormModal({
             options={STATUS_OPTIONS}
             disabled={submitting}
           />
+          <Select
+            label="Dibawa oleh (pengelola)"
+            value={referredBy}
+            onValueChange={(v) => setReferredBy(v ?? "")}
+            options={referrerOptions}
+            disabled={submitting || pengelolaQuery.isLoading}
+            hint={
+              pengelolaQuery.isError
+                ? "Daftar pengelola gagal dimuat, coba buka ulang"
+                : "Siapa yang mengajak investor ini bergabung"
+            }
+          />
           <Input
             label="Bank"
             value={bankName}
@@ -293,7 +328,6 @@ export function InvestorFormModal({
               setBankAccountHolderName(e.target.value.slice(0, 120))
             }
             disabled={submitting}
-            className="md:col-span-2"
             hint="Boleh beda dari nama lengkap (rekening family OK)"
           />
         </div>

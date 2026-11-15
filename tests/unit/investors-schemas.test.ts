@@ -185,3 +185,27 @@ describe("bulkImportInvestorsSchema", () => {
     expect(r.success).toBe(false);
   });
 });
+
+/* Sesi AE-266 — "Dibawa oleh (pengelola)". */
+describe("referredByPengelolaId", () => {
+  const id = "3f1c2a9e-8b7d-4c6e-9a1b-2d3e4f5a6b7c";
+
+  it("create accepts a pengelola uuid", () => {
+    const r = createInvestorSchema.safeParse({ fullName: "Aan", modalDisetor: 0, referredByPengelolaId: id });
+    expect(r.success && r.data.referredByPengelolaId).toBe(id);
+  });
+
+  it("rejects a non-uuid", () => {
+    expect(createInvestorSchema.safeParse({ fullName: "Aan", modalDisetor: 0, referredByPengelolaId: "Rama" }).success).toBe(false);
+  });
+
+  it("update without the field leaves it out (spread must not clear it)", () => {
+    const r = updateInvestorSchema.safeParse({ status: "active" });
+    expect(r.success && "referredByPengelolaId" in r.data).toBe(false);
+  });
+
+  it("update with null clears it", () => {
+    const r = updateInvestorSchema.safeParse({ referredByPengelolaId: null });
+    expect(r.success && r.data.referredByPengelolaId).toBe(null);
+  });
+});
