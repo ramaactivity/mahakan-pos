@@ -19,7 +19,7 @@ import "server-only";
  * hours, snooze, opt-out semua honored.
  */
 
-import { and, eq, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   cashDeposits,
@@ -317,7 +317,11 @@ export async function runCashlessSettlementJob(): Promise<CronJobResult> {
     for (const outlet of outletList) {
       result.outletsProcessed++;
       try {
-        /* createdBy butuh user nyata (FK) — pakai owner aktif pertama. */
+        /* createdBy butuh user nyata (FK) — pakai owner AKTIF paling lama.
+         * Sesi AE-263 — dulu tanpa status & tanpa urutan: Postgres mengembalikan
+         * owner acak, jadi log mencatat akun yang tak pernah login (Intan) seolah
+         * membuat 47 settlement, dan akun nonaktif pun bisa terpilih. Pelaksana
+         * kini tetap dan bertanda actorRole "system" di log. */
         const [owner] = await db
           .select({ id: users.id })
           .from(users)
@@ -325,9 +329,11 @@ export async function runCashlessSettlementJob(): Promise<CronJobResult> {
             and(
               eq(users.outletId, outlet.id),
               eq(users.role, "owner"),
+              eq(users.status, "active"),
               isNull(users.deletedAt),
             ),
           )
+          .orderBy(asc(users.createdAt))
           .limit(1);
         if (!owner) {
           result.errors.push(`outlet ${outlet.id}: tidak ada user owner`);

@@ -27,7 +27,7 @@ import "server-only";
  *   - script backfill sekali jalan (`scripts/_oneshot/backfill-missing-journals.ts`).
  */
 
-import { and, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   aggregatorSettlements,
@@ -239,9 +239,13 @@ async function resolveSweepActor(
         and(
           eq(users.outletId, outletId),
           eq(users.role, "owner"),
+          // Sesi AE-263 — owner aktif paling lama; tanpa ini Postgres memilih
+          // owner acak (termasuk akun nonaktif) sebagai pelaksana di log.
+          eq(users.status, "active"),
           isNull(users.deletedAt),
         ),
       )
+      .orderBy(asc(users.createdAt))
       .limit(1);
     ownerCache.set(outletId, row?.id ?? null);
   }
