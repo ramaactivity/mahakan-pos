@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  CROSS_DAY_NOTE_MIN,
   DEFAULT_SHIFT_GATE_THRESHOLDS,
+  crossDayNoteMissing,
   computeShiftGateVerdict,
   daysBetweenIso,
   hhmmToMinutes,
@@ -251,5 +253,21 @@ describe("shouldIssueRolloverGrant — ranjau DAILY_LIMIT", () => {
 
   it("shift yang buka dan tutup di hari sama TIDAK menambah jatah", () => {
     expect(shouldIssueRolloverGrant("2026-08-23", "2026-08-23")).toBe(false);
+  });
+});
+
+/* Sesi AE-267 — cross-day close note. */
+describe("crossDayNoteMissing", () => {
+  it("same WIB day → never required", () => {
+    expect(crossDayNoteMissing("2026-11-28", "2026-11-28", "")).toBe(false);
+  });
+  it("later day + 'Done' → still missing (the old 3-letter loophole)", () => {
+    expect(crossDayNoteMissing("2026-11-27", "2026-11-28", "Done")).toBe(true);
+  });
+  it("later day + real reason → ok", () => {
+    expect(crossDayNoteMissing("2026-11-27", "2026-11-28", "lupa tutup semalam")).toBe(false);
+  });
+  it("whitespace does not count", () => {
+    expect(crossDayNoteMissing("2026-11-27", "2026-11-28", `   ${"a".repeat(CROSS_DAY_NOTE_MIN - 1)}   `)).toBe(true);
   });
 });

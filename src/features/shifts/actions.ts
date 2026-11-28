@@ -25,7 +25,9 @@ import { logAndSanitize } from "@/lib/server-error";
 import { todayWibRangeUtc, toJakartaDateOnly } from "@/lib/date";
 import { jakartaMinutesOf } from "@/lib/tz";
 import {
+  CROSS_DAY_NOTE_MIN,
   computeShiftGateVerdict,
+  crossDayNoteMissing,
   hhmmToMinutes,
   parseShiftGateThresholds,
   shouldIssueRolloverGrant,
@@ -465,6 +467,19 @@ export async function closeShift(
   }
   if (current.status === "closed") {
     return fail("ALREADY_CLOSED", "Shift sudah tutup");
+  }
+  /* Sesi AE-267 — enforced here too, not only in the modal. */
+  if (
+    crossDayNoteMissing(
+      toJakartaDateOnly(current.openedAt),
+      toJakartaDateOnly(new Date()),
+      v.notes,
+    )
+  ) {
+    return fail(
+      "NOTES_REQUIRED",
+      `Shift ini melewati pergantian hari — tulis dulu kenapa baru ditutup sekarang (minimal ${CROSS_DAY_NOTE_MIN} huruf).`,
+    );
   }
 
   // Phase 2.1 guard — block close if any open bills (status="open") still

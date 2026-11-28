@@ -23,7 +23,10 @@ import {
   type CloseShiftResult,
   type Shift,
 } from "@/features/shifts";
-import { daysBetweenIso } from "@/features/shifts/day-gate-pure";
+import {
+  CROSS_DAY_NOTE_MIN,
+  daysBetweenIso,
+} from "@/features/shifts/day-gate-pure";
 import { toJakartaDateOnly } from "@/lib/date";
 import {
   buildShiftCloseSummaryText,
@@ -487,9 +490,9 @@ export function CloseShiftModal({
      * atau lebih sekaligus, jadi selisihnya hampir pasti besar dan tidak bisa
      * ditelusuri lagi enam bulan kemudian. Catatan diwajibkan supaya yang
      * tersimpan adalah keterangan, bukan misteri. */
-    if (crossDays >= 1 && notes.trim().length < 3) {
+    if (crossDays >= 1 && notes.trim().length < CROSS_DAY_NOTE_MIN) {
       setError(
-        "Shift ini melewati pergantian hari — tulis dulu catatan kenapa baru ditutup sekarang.",
+        `Shift ini melewati pergantian hari — tulis dulu kenapa baru ditutup sekarang (minimal ${CROSS_DAY_NOTE_MIN} huruf).`,
       );
       /* Sesi AE-267 — the notes field sits far down the left column; on a
        * tablet the kasir never saw why the button "did nothing". */
@@ -1529,7 +1532,7 @@ function NotesAndHandoverSection({
         onChange={(e) => onChangeNotes(e.target.value)}
         placeholder={
           notesRequired
-            ? "Kenapa baru ditutup sekarang? Misal: lupa tutup semalam"
+            ? "Kenapa baru ditutup sekarang? Misal: lupa tutup semalam, bill terakhir dibayar jam 00.09"
             : "Misal: kembalian kurang pas"
         }
         disabled={submitting}

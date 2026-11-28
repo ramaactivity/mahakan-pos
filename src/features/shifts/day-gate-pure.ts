@@ -204,3 +204,17 @@ export function shouldIssueRolloverGrant(
 ): boolean {
   return openedWibDate !== closedWibDate;
 }
+
+/** Sesi AE-267 — a shift closed on a later WIB day must say why. 3 letters let
+ *  "Done" through on 8/8 such shifts, so the note now needs real words. */
+export const CROSS_DAY_NOTE_MIN = 10;
+
+/** `openedWib` / `closingWib` are YYYY-MM-DD in WIB. Shared by the close
+ *  modal (to guide the kasir) and closeShift (to enforce it). */
+export function crossDayNoteMissing(
+  openedWib: string,
+  closingWib: string,
+  notes: string | null | undefined,
+): boolean {
+  return closingWib > openedWib && (notes ?? "").trim().length < CROSS_DAY_NOTE_MIN;
+}
