@@ -491,6 +491,11 @@ export function CloseShiftModal({
       setError(
         "Shift ini melewati pergantian hari — tulis dulu catatan kenapa baru ditutup sekarang.",
       );
+      /* Sesi AE-267 — the notes field sits far down the left column; on a
+       * tablet the kasir never saw why the button "did nothing". */
+      const el = document.getElementById(CLOSE_NOTES_INPUT_ID);
+      el?.scrollIntoView({ block: "center", behavior: "smooth" });
+      el?.focus({ preventScroll: true });
       return;
     }
     setSubmitting(true);
@@ -770,6 +775,17 @@ export function CloseShiftModal({
               <Button variant="ghost" onClick={onClose} disabled={submitting}>
                 Batal
               </Button>
+              {/* Sesi AE-267 — error lives in the sticky footer beside the
+               * button (same lesson as AE-208): at the bottom of the scrolling
+               * body it fell below the fold and closing looked broken. */}
+              {error ? (
+                <p
+                  role="alert"
+                  className="min-w-0 flex-1 rounded-md border border-danger-300 bg-danger-100 px-3 py-2 text-sm font-medium text-danger-700"
+                >
+                  {error}
+                </p>
+              ) : null}
               <Button
                 onClick={onSubmit}
                 loading={submitting}
@@ -885,6 +901,7 @@ export function CloseShiftModal({
                 onChangeNotes={setNotes}
                 onChangeHandover={setHandoverMessage}
                 submitting={submitting}
+                notesRequired={crossDays >= 1}
               />
             </aside>
 
@@ -926,14 +943,6 @@ export function CloseShiftModal({
                 onClear={clearActive}
               />
 
-              {error ? (
-                <p
-                  role="alert"
-                  className="rounded-md border border-danger-300 bg-danger-100 px-3 py-2 text-sm font-medium text-danger-700"
-                >
-                  {error}
-                </p>
-              ) : null}
             </div>
           </div>
         )}
@@ -1474,18 +1483,23 @@ function DepositSection({
   );
 }
 
+const CLOSE_NOTES_INPUT_ID = "close-shift-notes";
+
 function NotesAndHandoverSection({
   notes,
   handoverMessage,
   onChangeNotes,
   onChangeHandover,
   submitting,
+  notesRequired,
 }: {
   notes: string;
   handoverMessage: string;
   onChangeNotes: (v: string) => void;
   onChangeHandover: (v: string) => void;
   submitting: boolean;
+  /** Sesi AE-267 — shift crossed midnight WIB: onSubmit refuses an empty note. */
+  notesRequired: boolean;
 }) {
   function applyTemplate(t: string) {
     if (handoverMessage.trim().length === 0) {
@@ -1504,11 +1518,20 @@ function NotesAndHandoverSection({
         Catatan
       </h3>
       <Input
-        label="Catatan tutup shift (opsional)"
+        id={CLOSE_NOTES_INPUT_ID}
+        label={
+          notesRequired
+            ? "Catatan tutup shift (wajib — shift lewat hari)"
+            : "Catatan tutup shift (opsional)"
+        }
         type="text"
         value={notes}
         onChange={(e) => onChangeNotes(e.target.value)}
-        placeholder="Misal: kembalian kurang pas"
+        placeholder={
+          notesRequired
+            ? "Kenapa baru ditutup sekarang? Misal: lupa tutup semalam"
+            : "Misal: kembalian kurang pas"
+        }
         disabled={submitting}
       />
       <div>
