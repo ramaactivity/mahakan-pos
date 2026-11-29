@@ -340,6 +340,8 @@ export function buildGeneralLedgerCsv(report: GeneralLedgerReport): string {
     Debit: number;
     Credit: number;
     Balance: number;
+    /** Sesi AE-268 — "ya" kalau sudah dicentang cocok rekening koran. */
+    CocokRekeningKoran: string;
   };
   const rows: Row[] = [];
 
@@ -350,6 +352,7 @@ export function buildGeneralLedgerCsv(report: GeneralLedgerReport): string {
     Debit: 0,
     Credit: 0,
     Balance: report.openingBalance,
+    CocokRekeningKoran: "",
   });
 
   for (const e of report.entries) {
@@ -360,6 +363,7 @@ export function buildGeneralLedgerCsv(report: GeneralLedgerReport): string {
       Debit: e.debit,
       Credit: e.credit,
       Balance: e.balanceAfter,
+      CocokRekeningKoran: e.bankChecked ? "ya" : "",
     });
   }
 
@@ -370,6 +374,7 @@ export function buildGeneralLedgerCsv(report: GeneralLedgerReport): string {
     Debit: 0,
     Credit: 0,
     Balance: report.closingBalance,
+    CocokRekeningKoran: "",
   });
 
   return Papa.unparse(rows, { newline: "\n" });

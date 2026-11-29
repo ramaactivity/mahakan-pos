@@ -3255,6 +3255,52 @@ export async function fetchGeneralLedger(args: {
   );
 }
 
+/**
+ * Sesi AE-268 — centang/lepas tanda "cocok dengan rekening koran" pada satu
+ * baris Buku Besar. Alat bantu pengecekan saja (permintaan Ejot): tidak
+ * mengubah angka jurnal, jadi siapa pun yang boleh membaca Buku Besar boleh
+ * mencentang. Siapa & kapan tersimpan di kolom baris itu sendiri.
+ */
+export async function setLedgerLineBankCheck(input: {
+  lineId: string;
+  checked: boolean;
+}): Promise<ApiResult<{ lineId: string; checked: boolean }>> {
+  const session = await requireSession();
+  if (!hasPermission(session.user.role, "accounting.report.view")) {
+    return fail("FORBIDDEN", "Tidak punya akses laporan akuntansi");
+  }
+  if (
+    typeof input.lineId !== "string" ||
+    !/^[0-9a-f-]{36}$/i.test(input.lineId) ||
+    typeof input.checked !== "boolean"
+  ) {
+    return fail("VALIDATION", "Baris jurnal tidak valid");
+  }
+
+  const updated = await db
+    .update(journalLines)
+    .set({
+      bankCheckedAt: input.checked ? new Date() : null,
+      bankCheckedBy: input.checked ? session.user.id : null,
+    })
+    .where(
+      and(
+        eq(journalLines.id, input.lineId),
+        inArray(
+          journalLines.entryId,
+          db
+            .select({ id: journalEntries.id })
+            .from(journalEntries)
+            .where(eq(journalEntries.outletId, session.user.outletId)),
+        ),
+      ),
+    )
+    .returning({ id: journalLines.id });
+
+  if (updated.length === 0) return fail("NOT_FOUND", "Baris jurnal tidak ditemukan");
+  return ok({ lineId: input.lineId, checked: input.checked });
+}
+
 // ============================================================
 // Sesi AE-212 — EDIT JURNAL LANGSUNG (batal-otomatis lalu posting ulang)
 // ============================================================

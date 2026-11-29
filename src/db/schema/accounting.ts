@@ -431,6 +431,14 @@ export const journalLines = pgTable(
     description: text("description"),
     metadata: jsonb("metadata"),
 
+    /**
+     * Sesi AE-268 — centang "sudah cocok dengan rekening koran" di Buku Besar.
+     * Murni alat bantu pengecekan: tidak memengaruhi saldo/laporan apa pun,
+     * tidak wajib. NULL = belum dicentang.
+     */
+    bankCheckedAt: timestamp("bank_checked_at", { withTimezone: true }),
+    bankCheckedBy: uuid("bank_checked_by").references(() => users.id),
+
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

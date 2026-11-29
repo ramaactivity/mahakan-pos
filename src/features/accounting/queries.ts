@@ -506,12 +506,14 @@ export async function getAccountLedgerEntries(args: {
   sinceBeginning?: boolean;
 }): Promise<
   Array<{
+    lineId: string;
     entryNumber: string;
     entryDate: string;
     entryDescription: string;
     lineDescription: string | null;
     debit: number;
     credit: number;
+    bankChecked: boolean;
   }>
 > {
   // Sesi AE-207 — Buku Besar tidak boleh menampilkan baris sebelum batas buku.
@@ -521,12 +523,14 @@ export async function getAccountLedgerEntries(args: {
     : (clampFromDate(args.fromDate, await getCutoffDate(args.outletId)) as string);
   const rows = await db
     .select({
+      lineId: journalLines.id,
       entryNumber: journalEntries.entryNumber,
       entryDate: journalEntries.entryDate,
       entryDescription: journalEntries.description,
       lineDescription: journalLines.description,
       debit: journalLines.debit,
       credit: journalLines.credit,
+      bankCheckedAt: journalLines.bankCheckedAt,
     })
     .from(journalLines)
     .innerJoin(
@@ -548,12 +552,14 @@ export async function getAccountLedgerEntries(args: {
     .orderBy(asc(journalEntries.entryDate), asc(journalEntries.entryNumber));
 
   return rows.map((r) => ({
+    lineId: r.lineId,
     entryNumber: r.entryNumber,
     entryDate: String(r.entryDate),
     entryDescription: r.entryDescription,
     lineDescription: r.lineDescription,
     debit: Number(r.debit),
     credit: Number(r.credit),
+    bankChecked: r.bankCheckedAt !== null,
   }));
 }
 

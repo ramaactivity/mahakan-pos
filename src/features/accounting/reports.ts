@@ -693,6 +693,7 @@ export function buildCashFlowStatement(args: {
 // ============================================================
 
 export type GeneralLedgerEntry = {
+  lineId: string;
   entryNumber: string;
   entryDate: string;
   entryDescription: string;
@@ -701,6 +702,8 @@ export type GeneralLedgerEntry = {
   credit: number;
   /** Running balance setelah baris ini diproses. */
   balanceAfter: number;
+  /** Sesi AE-268 — sudah dicentang cocok dengan rekening koran. */
+  bankChecked: boolean;
 };
 
 export type GeneralLedgerReport = {
@@ -944,12 +947,14 @@ export function buildGeneralLedger(args: {
   normalBalance: NormalBalance;
   openingBalance: number;
   entries: Array<{
+    lineId: string;
     entryNumber: string;
     entryDate: string;
     entryDescription: string;
     lineDescription: string | null;
     debit: number;
     credit: number;
+    bankChecked: boolean;
   }>;
 }): GeneralLedgerReport {
   let balance = args.openingBalance;

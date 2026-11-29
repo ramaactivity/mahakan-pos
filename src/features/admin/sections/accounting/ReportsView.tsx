@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   BarChart3,
   BookOpen,
+  Check,
   CheckCircle2,
   Download,
   FileText,
@@ -48,6 +49,7 @@ import {
   fetchBalanceSheet,
   fetchCashFlowStatement,
   fetchGeneralLedger,
+  setLedgerLineBankCheck,
   fetchIncomeStatement,
   fetchLedgerAccountSummary,
   fetchTrialBalance,
@@ -1165,6 +1167,30 @@ function GeneralLedgerTab({
     [accounts],
   );
 
+  /* Sesi AE-268 — centang cocok rekening koran. Optimistis: layar langsung
+   * berubah, dikembalikan kalau server menolak. */
+  function patchBankCheck(lineId: string, checked: boolean) {
+    setReport((r) =>
+      r
+        ? {
+            ...r,
+            entries: r.entries.map((e) =>
+              e.lineId === lineId ? { ...e, bankChecked: checked } : e,
+            ),
+          }
+        : r,
+    );
+  }
+
+  async function toggleBankCheck(lineId: string, checked: boolean) {
+    patchBankCheck(lineId, checked);
+    const res = await setLedgerLineBankCheck({ lineId, checked });
+    if (!res.ok) {
+      patchBankCheck(lineId, !checked);
+      toast.error(res.error.message);
+    }
+  }
+
   function onExportCsv() {
     if (!report) return;
     const csv = buildGeneralLedgerCsv(report);
@@ -1277,10 +1303,26 @@ function GeneralLedgerTab({
             <span className="ml-3 font-mono text-xs">
               Saldo awal: {formatRupiah(report.openingBalance)}
             </span>
+            {report.entries.length > 0 ? (
+              <span className="ml-3 text-xs text-neutral-500">
+                Cocok rekening koran:{" "}
+                <span className="font-mono tabular-nums text-neutral-700">
+                  {report.entries.filter((e) => e.bankChecked).length}/
+                  {report.entries.length}
+                </span>{" "}
+                baris
+              </span>
+            ) : null}
           </div>
           <table className="min-w-full text-xs">
             <thead className="bg-neutral-50">
               <tr>
+                <th
+                  className="w-8 px-2 py-1.5 text-center"
+                  title="Centang kalau baris ini sudah cocok dengan rekening koran (tidak wajib)"
+                >
+                  RK
+                </th>
                 <th className="px-2 py-1.5 text-left">Tgl</th>
                 <th className="px-2 py-1.5 text-left">Entry</th>
                 <th className="px-2 py-1.5 text-left">Deskripsi</th>
@@ -1293,29 +1335,62 @@ function GeneralLedgerTab({
               {report.entries.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={7}
                     className="px-2 py-4 text-center text-neutral-500"
                   >
                     Tidak ada entri di periode ini
                   </td>
                 </tr>
               ) : (
-                report.entries.map((e, idx) => (
-                  <tr key={`${e.entryNumber}-${idx}`}>
-                    <td className="px-2 py-1">{e.entryDate}</td>
-                    <td className="px-2 py-1 font-mono text-xs">
+                report.entries.map((e) => (
+                  <tr
+                    key={e.lineId}
+                    className={cn(e.bankChecked && "bg-mahakan-green-50/60")}
+                  >
+                    <td className="px-2 py-1 text-center">
+                      <button
+                        type="button"
+                        role="checkbox"
+                        aria-checked={e.bankChecked}
+                        aria-label={`Cocok rekening koran: ${e.entryNumber}`}
+                        title={
+                          e.bankChecked
+                            ? "Sudah cocok dengan rekening koran — klik untuk batal"
+                            : "Tandai cocok dengan rekening koran"
+                        }
+                        onClick={() =>
+                          void toggleBankCheck(e.lineId, !e.bankChecked)
+                        }
+                        className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md"
+                      >
+                        <span
+                          className={cn(
+                            "inline-flex size-4 items-center justify-center rounded border transition-colors",
+                            e.bankChecked
+                              ? "border-mahakan-green-700 bg-mahakan-green-700 text-white"
+                              : "border-neutral-300 bg-white hover:border-mahakan-green-700",
+                          )}
+                        >
+                          {e.bankChecked ? (
+                            <Check className="size-3" strokeWidth={3} aria-hidden />
+                          ) : null}
+                        </span>
+                      </button>
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-1">{e.entryDate}</td>
+                    <td className="whitespace-nowrap px-2 py-1 font-mono text-xs">
                       {e.entryNumber}
                     </td>
                     <td className="px-2 py-1">
                       {e.lineDescription ?? e.entryDescription}
                     </td>
-                    <td className="px-2 py-1 text-right font-mono">
+                    <td className="whitespace-nowrap px-2 py-1 text-right font-mono">
                       {e.debit > 0 ? formatRupiah(e.debit) : "—"}
                     </td>
-                    <td className="px-2 py-1 text-right font-mono">
+                    <td className="whitespace-nowrap px-2 py-1 text-right font-mono">
                       {e.credit > 0 ? formatRupiah(e.credit) : "—"}
                     </td>
-                    <td className="px-2 py-1 text-right font-mono">
+                    <td className="whitespace-nowrap px-2 py-1 text-right font-mono">
                       {formatRupiah(e.balanceAfter)}
                     </td>
                   </tr>
@@ -1324,7 +1399,7 @@ function GeneralLedgerTab({
             </tbody>
             <tfoot className="bg-neutral-100">
               <tr>
-                <td colSpan={5} className="px-2 py-1.5 text-right font-semibold">
+                <td colSpan={6} className="px-2 py-1.5 text-right font-semibold">
                   Saldo akhir
                 </td>
                 <td className="px-2 py-1.5 text-right font-mono font-bold">

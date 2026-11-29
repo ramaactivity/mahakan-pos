@@ -602,20 +602,24 @@ describe("buildGeneralLedger", () => {
       openingBalance: 1_000_000,
       entries: [
         {
+          lineId: "line-JE-1",
           entryNumber: "JE-1",
           entryDate: "2026-06-01",
           entryDescription: "Sale",
           lineDescription: null,
           debit: 50_000,
           credit: 0,
+          bankChecked: false,
         },
         {
+          lineId: "line-JE-2",
           entryNumber: "JE-2",
           entryDate: "2026-06-02",
           entryDescription: "Setoran",
           lineDescription: null,
           debit: 0,
           credit: 200_000,
+          bankChecked: false,
         },
       ],
     });
@@ -633,20 +637,24 @@ describe("buildGeneralLedger", () => {
       openingBalance: 0,
       entries: [
         {
+          lineId: "line-JE-1",
           entryNumber: "JE-1",
           entryDate: "2026-06-01",
           entryDescription: "Sale",
           lineDescription: null,
           debit: 0,
           credit: 100_000,
+          bankChecked: false,
         },
         {
+          lineId: "line-JE-2",
           entryNumber: "JE-2",
           entryDate: "2026-06-02",
           entryDescription: "Refund",
           lineDescription: null,
           debit: 20_000,
           credit: 0,
+          bankChecked: false,
         },
       ],
     });
