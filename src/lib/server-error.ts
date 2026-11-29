@@ -72,6 +72,17 @@ export function logAndSanitize(
   fallback: string,
 ): string {
   console.error(`[${feature}]`, e);
+  /* Sesi AE-268 — recordJournal throws "PERIOD_LOCKED:2026-07" for a closed
+   * or locked period. The ':' and '-' fail the sentinel regex below, so the
+   * owner only saw the generic fallback. One translation here covers every
+   * caller. */
+  for (let cur: unknown = e, d = 0; cur instanceof Error && d < 5; cur = cur.cause, d++) {
+    const m = /^PERIOD_LOCKED:(\d{4})-(\d{2})/.exec(cur.message);
+    if (m) {
+      const bulan = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"][Number(m[2]) - 1];
+      return `Periode ${bulan} ${m[1]} sudah ditutup buku. Buka kembali periodenya di Akuntansi → Periode, lalu ulangi.`;
+    }
+  }
   if (looksLikeDbError(e)) return fallback;
   if (e instanceof Error) {
     const msg = e.message;

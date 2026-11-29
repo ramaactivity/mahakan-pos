@@ -11,9 +11,7 @@ import type { Pengelola, PengelolaWithStats } from "./types";
 export async function fetchPengelola(
   outletId: string,
 ): Promise<PengelolaWithStats[]> {
-  const yearStart = new Date(
-    `${new Date().getUTCFullYear()}-01-01T00:00:00+07:00`,
-  );
+  const yearStart = new Date(`${new Date(Date.now() + 7 * 3600_000).getUTCFullYear()}-01-01T00:00:00+07:00`) /* AE-268: WIB year */;
 
   /* Total modal pengelola aktif untuk denominator share-pct. */
   const [totalRow] = await db
@@ -49,8 +47,8 @@ export async function fetchPengelola(
     const aggRows = await db
       .select({
         holderId: capitalMovements.holderId,
-        dividendYtd: sql<string>`COALESCE(SUM(${capitalMovements.amount}) FILTER (WHERE ${capitalMovements.kind} = 'dividend_credit' AND ${capitalMovements.occurredAt} >= ${yearStart}), 0)`,
-        dividendLifetime: sql<string>`COALESCE(SUM(${capitalMovements.amount}) FILTER (WHERE ${capitalMovements.kind} = 'dividend_credit'), 0)`,
+        dividendYtd: sql<string>`COALESCE(SUM(${capitalMovements.amount}) FILTER (WHERE ${capitalMovements.kind} = 'dividend_credit' AND ${capitalMovements.reversedAt} IS NULL AND ${capitalMovements.occurredAt} >= ${yearStart}), 0)`,
+        dividendLifetime: sql<string>`COALESCE(SUM(${capitalMovements.amount}) FILTER (WHERE ${capitalMovements.kind} = 'dividend_credit' AND ${capitalMovements.reversedAt} IS NULL), 0)`,
       })
       .from(capitalMovements)
       .where(

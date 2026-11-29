@@ -176,6 +176,12 @@ export async function sendStatementForLine(opts: {
         eq(capitalMovements.holderType, row.line.holderType),
         eq(capitalMovements.holderId, row.line.holderId),
         sql`${capitalMovements.occurredAt} < ${distOccurredAt}`,
+        /* Sesi AE-268 — this distribution's own dividend_credit is dated
+         * end-of-month (before postedAt), so it was counted in "sebelum" and
+         * again in "sesudah". Reversed dividend/withdrawal rows are skipped
+         * too: their counter row (kind 'reversal') is not summed here. */
+        sql`${capitalMovements.distributionId} IS DISTINCT FROM ${row.distribution.id}`,
+        sql`(${capitalMovements.kind} NOT IN ('dividend_credit', 'withdrawal') OR ${capitalMovements.reversedAt} IS NULL)`,
       ),
     );
   const saldoSebelum = Number(sumBefore?.total ?? 0);

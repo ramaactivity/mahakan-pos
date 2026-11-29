@@ -369,6 +369,10 @@ export async function updateCreditor(
     if (v.dueDate !== undefined) updates.dueDate = v.dueDate;
     if (v.notes !== undefined) updates.notes = v.notes;
     if (v.status !== undefined) updates.status = v.status;
+    /* Sesi AE-268 — "Lunas" only when nothing is left to pay. */
+    if (v.status === "settled" && existing.principalOutstanding > 0) {
+      return fail("INVALID_STATE", `Belum bisa ditandai lunas: sisa hutang Rp ${existing.principalOutstanding.toLocaleString("id-ID")}. Catat cicilannya dulu.`, "status");
+    }
 
     const [row] = await db
       .update(creditors)
@@ -415,10 +419,12 @@ export async function deleteCreditor(
   }
   const existing = await fetchCreditorById(session.user.outletId, id);
   if (!existing) return fail("NOT_FOUND", "Kreditur tidak ditemukan");
-  if (existing.principalOutstanding > 0 && existing.status === "active") {
+  /* Sesi AE-268 — any remaining principal is still owed in the ledger
+   * (2150); switching status to settled/defaulted first used to bypass this. */
+  if (existing.principalOutstanding > 0) {
     return fail(
       "INVALID_STATE",
-      `Kreditur masih punya hutang outstanding Rp ${existing.principalOutstanding.toLocaleString("id-ID")}. Lunaskan dulu atau ubah status ke 'defaulted'.`,
+      `Kreditur masih punya sisa hutang Rp ${existing.principalOutstanding.toLocaleString("id-ID")}. Lunaskan dulu lewat cicilan.`,
     );
   }
   await db
@@ -1496,8 +1502,8 @@ export async function bulkImportCreditors(
         );
       result.updated += 1;
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "DB error";
-      result.errors.push({ row: u.rowIdx, reason: `Update gagal: ${msg}` });
+      /* AE-268: never send raw DB text (it contains SQL) to the browser. */
+      result.errors.push({ row: u.rowIdx, reason: `Update gagal: ${logAndSanitize(e, "creditors.import", "operasi database gagal")}` });
     }
   }
 
@@ -1562,7 +1568,7 @@ export async function bulkImportCreditors(
           });
         } catch (rowErr) {
           const rmsg = rowErr instanceof Error ? rowErr.message : "DB error";
-          if (/ux_creditors_outlet_nik/.test(rmsg)) {
+          if (errorChainIncludes(rowErr, "ux_creditors_outlet_nik")) {
             result.skippedDuplicate += 1;
           } else {
             result.errors.push({

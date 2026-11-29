@@ -207,4 +207,20 @@ describe("buildCapitalChangesReport — Laporan Perubahan Modal", () => {
     expect(r.periodStart).toBe("2026-03-15");
     expect(r.periodEnd).toBe("2026-06-30");
   });
+
+  /* Sesi AE-268 — one holder spread over several rows must SUM its opening
+   * balance (the old Math.max dropped a pre-period withdrawal). */
+  it("saldoAwal dijumlah lintas baris holder yang sama", () => {
+    const r = buildCapitalChangesReport({
+      ...PERIOD,
+      investorRows: [INVESTORS[0]],
+      pengelolaRows: [],
+      movementRows: [
+        { holderType: "investor", holderId: "i-aan", saldoAwal: 5_000_000, setoran: 0, dividen: 0, withdrawal: 0, adjustment: 0 },
+        { holderType: "investor", holderId: "i-aan", saldoAwal: -1_000_000, setoran: 0, dividen: 300_000, withdrawal: 0, adjustment: 0 },
+      ],
+    });
+    expect(r.investors[0].saldoAwal).toBe(4_000_000);
+    expect(r.investors[0].saldoAkhir).toBe(4_300_000);
+  });
 });

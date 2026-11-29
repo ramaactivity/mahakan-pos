@@ -5,7 +5,7 @@ import { db } from "@/db";
 import { capitalMovements, investors, pengelola } from "@/db/schema";
 import { auth, hasPermission } from "@/lib/auth";
 import { logAudit } from "@/lib/audit/logger";
-import { logAndSanitize } from "@/lib/server-error";
+import { errorChainIncludes, logAndSanitize } from "@/lib/server-error";
 import {
   bulkImportInvestorsSchema,
   createInvestorSchema,
@@ -162,10 +162,10 @@ export async function createInvestor(
     return ok(row);
   } catch (e) {
     const msg = e instanceof Error ? e.message : "DB error";
-    if (/ux_investors_outlet_nik/.test(msg)) {
+    if (errorChainIncludes(e, "ux_investors_outlet_nik")) {
       return fail("DUPLICATE_NIK", "NIK sudah dipakai investor lain", "nik");
     }
-    if (/ux_investors_outlet_email/.test(msg)) {
+    if (errorChainIncludes(e, "ux_investors_outlet_email")) {
       return fail(
         "DUPLICATE_EMAIL",
         "Email sudah dipakai investor lain",
@@ -264,10 +264,10 @@ export async function updateInvestor(
     return ok(row);
   } catch (e) {
     const msg = e instanceof Error ? e.message : "DB error";
-    if (/ux_investors_outlet_nik/.test(msg)) {
+    if (errorChainIncludes(e, "ux_investors_outlet_nik")) {
       return fail("DUPLICATE_NIK", "NIK sudah dipakai investor lain", "nik");
     }
-    if (/ux_investors_outlet_email/.test(msg)) {
+    if (errorChainIncludes(e, "ux_investors_outlet_email")) {
       return fail(
         "DUPLICATE_EMAIL",
         "Email sudah dipakai investor lain",
@@ -290,6 +290,14 @@ export async function deleteInvestor(
   }
   const existing = await fetchInvestorById(session.user.outletId, id);
   if (!existing) return fail("NOT_FOUND", "Investor tidak ditemukan");
+  /* Sesi AE-268 — deleting a holder who still owns money/shares silently
+   * changes everyone's split and orphans the balance in the ledger. */
+  if (existing.dividendBalance > 0) {
+    return fail("INVALID_STATE", `Investor masih punya saldo bagi hasil Rp ${existing.dividendBalance.toLocaleString("id-ID")}. Cairkan dulu di tab Saldo.`);
+  }
+  if (existing.status === "active" && (existing.modalDisetor > 0 || Number(existing.sharePct) > 0)) {
+    return fail("INVALID_STATE", "Investor masih aktif dengan modal/saham. Selesaikan lewat Buyback atau Ubah jadi Kreditur, baru bisa dihapus.");
+  }
 
   /* Soft-delete supaya history dividen tetap consistent.
    * Sesi AE-63 audit P0 — outlet-scope di WHERE. */
@@ -522,8 +530,8 @@ export async function bulkImportInvestors(
           }
         }
       } catch (e) {
-        const msg = e instanceof Error ? e.message : "DB error";
-        result.errors.push({ row: u.rowIdx, reason: `Update gagal: ${msg}` });
+        /* AE-268: never send raw DB text (it contains SQL) to the browser. */
+        result.errors.push({ row: u.rowIdx, reason: `Update gagal: ${logAndSanitize(e, "investors.import", "operasi database gagal")}` });
       }
     }
   }
@@ -613,7 +621,7 @@ export async function bulkImportInvestors(
         } catch (rowErr) {
           const rmsg =
             rowErr instanceof Error ? rowErr.message : "DB error";
-          if (/ux_investors_outlet_nik|ux_investors_outlet_email/.test(rmsg)) {
+          if (errorChainIncludes(rowErr, "ux_investors_outlet_nik") || errorChainIncludes(rowErr, "ux_investors_outlet_email")) {
             result.skippedDuplicate += 1;
           } else {
             result.errors.push({

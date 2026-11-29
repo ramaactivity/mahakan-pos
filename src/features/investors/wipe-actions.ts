@@ -243,8 +243,10 @@ export async function wipeInvestorModuleData(input: {
         .delete(capitalMovements)
         .where(eq(capitalMovements.outletId, outletId));
       await tx.delete(creditors).where(eq(creditors.outletId, outletId));
-      await tx.delete(pengelola).where(eq(pengelola.outletId, outletId));
+      // Sesi AE-268 — investors first: investors.referred_by_pengelola_id
+      // (AE-266) points at pengelola, so deleting pengelola first fails the FK.
       await tx.delete(investors).where(eq(investors.outletId, outletId));
+      await tx.delete(pengelola).where(eq(pengelola.outletId, outletId));
     });
     rowsDeleted = snapshot.data;
   } catch (e) {

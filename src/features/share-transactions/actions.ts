@@ -197,29 +197,11 @@ export async function transferShareP2P(
         })
         .returning();
 
-      /* Insert capital_movement trail (kind='share_transfer_in/out'). */
-      await tx.insert(capitalMovements).values([
-        {
-          outletId: session.user.outletId,
-          holderType: "investor",
-          holderId: v.fromInvestorId,
-          kind: "share_transfer_out",
-          amount: 0,
-          occurredAt,
-          description: `P2P transfer ${deltaStr}% ke ${toInv.fullName}`,
-          createdBy: session.user.id,
-        },
-        {
-          outletId: session.user.outletId,
-          holderType: "investor",
-          holderId: v.toInvestorId,
-          kind: "share_transfer_in",
-          amount: 0,
-          occurredAt,
-          description: `P2P transfer ${deltaStr}% dari ${fromInv.fullName}`,
-          createdBy: session.user.id,
-        },
-      ]);
+      /* Sesi AE-268 — no capital_movement trail for P2P. The rows used to
+       * carry amount 0, which ck_capital_movements_amount_nonzero rejects, so
+       * every P2P transfer rolled back ("Operasi database gagal"). The share
+       * change is a transfer between holders (company modal unchanged) and its
+       * history already lives in share_transactions. */
 
       /* Post-op invariant: SUM(share_pct active) <= 100. */
       const [sumRow] = await tx

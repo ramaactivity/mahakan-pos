@@ -5,7 +5,7 @@ import { db } from "@/db";
 import { capitalMovements, pengelola } from "@/db/schema";
 import { auth, hasPermission } from "@/lib/auth";
 import { logAudit } from "@/lib/audit/logger";
-import { logAndSanitize } from "@/lib/server-error";
+import { errorChainIncludes, logAndSanitize } from "@/lib/server-error";
 import {
   bulkImportPengelolaSchema,
   createPengelolaSchema,
@@ -122,7 +122,7 @@ export async function createPengelola(
     return ok(row);
   } catch (e) {
     const msg = e instanceof Error ? e.message : "DB error";
-    if (/ux_pengelola_outlet_name/.test(msg)) {
+    if (errorChainIncludes(e, "ux_pengelola_outlet_name")) {
       return fail(
         "DUPLICATE_NAME",
         "Pengelola dengan nama ini sudah ada",
@@ -209,7 +209,7 @@ export async function updatePengelola(
     return ok(row);
   } catch (e) {
     const msg = e instanceof Error ? e.message : "DB error";
-    if (/ux_pengelola_outlet_name/.test(msg)) {
+    if (errorChainIncludes(e, "ux_pengelola_outlet_name")) {
       return fail("DUPLICATE_NAME", "Nama pengelola sudah ada", "fullName");
     }
     return fail(
@@ -228,6 +228,13 @@ export async function deletePengelola(
   }
   const existing = await fetchPengelolaById(session.user.outletId, id);
   if (!existing) return fail("NOT_FOUND", "Pengelola tidak ditemukan");
+  /* Sesi AE-268 — same guard as investors: no silent loss of modal/balance. */
+  if (existing.dividendBalance > 0) {
+    return fail("INVALID_STATE", `Pengelola masih punya saldo bagi hasil Rp ${existing.dividendBalance.toLocaleString("id-ID")}.`);
+  }
+  if (existing.status === "active" && existing.modalDisetor > 0) {
+    return fail("INVALID_STATE", `Pengelola masih aktif dengan modal Rp ${existing.modalDisetor.toLocaleString("id-ID")}. Nonaktifkan dan selesaikan modalnya dulu, baru bisa dihapus.`);
+  }
   /* Sesi AE-63 audit P0 — outlet-scope di WHERE. */
   await db
     .update(pengelola)
@@ -425,8 +432,8 @@ export async function bulkImportPengelola(
         }
       }
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "DB error";
-      result.errors.push({ row: u.rowIdx, reason: `Update gagal: ${msg}` });
+      /* AE-268: never send raw DB text (it contains SQL) to the browser. */
+      result.errors.push({ row: u.rowIdx, reason: `Update gagal: ${logAndSanitize(e, "pengelola.import", "operasi database gagal")}` });
     }
   }
 
@@ -495,7 +502,7 @@ export async function bulkImportPengelola(
           result.inserted += 1;
         } catch (rowErr) {
           const rmsg = rowErr instanceof Error ? rowErr.message : "DB error";
-          if (/ux_pengelola_outlet_name/.test(rmsg)) {
+          if (errorChainIncludes(rowErr, "ux_pengelola_outlet_name")) {
             result.skippedDuplicate += 1;
           } else {
             result.errors.push({

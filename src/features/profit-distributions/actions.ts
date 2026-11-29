@@ -581,7 +581,7 @@ export async function approveAndPostDistribution(
           holderId: l.holderId,
           kind: "dividend_credit" as const,
           amount: l.amountRupiah,
-          occurredAt: new Date(`${entryDate}T17:00:00Z`), // 00:00 WIB
+          occurredAt: new Date(`${entryDate}T00:00:00+07:00`), // AE-268: 00:00 WIB of entryDate (17:00Z was the NEXT day)
           description: `Dividen ${periodLabel}`,
           journalEntryId: journalResult.entryId,
           distributionId: id,

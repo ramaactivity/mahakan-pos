@@ -70,11 +70,10 @@ export function buildCapitalChangesReport(
   for (const m of input.movementRows) {
     const key = `${m.holderType}:${m.holderId}`;
     const existing = aggByHolder.get(key) ?? { ...ZERO_AGG };
-    /* saldoAwal di-Math.max karena SQL GROUP BY (holderType, holderId, kind)
-     * bisa kasih multi-row per holder; saldoAwal dihitung sama di semua row
-     * (FILTER ke movement < periodStart), jadi ambil max idempotent. Yang
-     * benar accumulate: setoran/dividen/withdrawal/adjustment. */
-    existing.saldoAwal = Math.max(existing.saldoAwal, m.saldoAwal);
+    /* Sesi AE-268 — SQL now returns one row per holder; summing is correct
+     * for any row split. (The old Math.max picked one kind's opening balance
+     * and silently dropped pre-period withdrawals.) */
+    existing.saldoAwal += m.saldoAwal;
     existing.setoran += m.setoran;
     existing.dividen += m.dividen;
     existing.withdrawal += m.withdrawal;

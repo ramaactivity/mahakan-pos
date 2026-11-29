@@ -27,7 +27,7 @@ export async function fetchInvestors(
   const pageSize = Math.min(MAX_PAGE_SIZE, opts.pageSize ?? DEFAULT_PAGE_SIZE);
   const offset = (page - 1) * pageSize;
 
-  const yearStart = new Date(`${new Date().getUTCFullYear()}-01-01T00:00:00+07:00`);
+  const yearStart = new Date(`${new Date(Date.now() + 7 * 3600_000).getUTCFullYear()}-01-01T00:00:00+07:00`) /* AE-268: WIB year */;
 
   const conditions = [
     eq(investors.outletId, outletId),
@@ -87,8 +87,8 @@ export async function fetchInvestors(
       const aggRows = await db
         .select({
           holderId: capitalMovements.holderId,
-          dividendYtd: sql<string>`COALESCE(SUM(${capitalMovements.amount}) FILTER (WHERE ${capitalMovements.kind} = 'dividend_credit' AND ${capitalMovements.occurredAt} >= ${yearStart}), 0)`,
-          dividendLifetime: sql<string>`COALESCE(SUM(${capitalMovements.amount}) FILTER (WHERE ${capitalMovements.kind} = 'dividend_credit'), 0)`,
+          dividendYtd: sql<string>`COALESCE(SUM(${capitalMovements.amount}) FILTER (WHERE ${capitalMovements.kind} = 'dividend_credit' AND ${capitalMovements.reversedAt} IS NULL AND ${capitalMovements.occurredAt} >= ${yearStart}), 0)`,
+          dividendLifetime: sql<string>`COALESCE(SUM(${capitalMovements.amount}) FILTER (WHERE ${capitalMovements.kind} = 'dividend_credit' AND ${capitalMovements.reversedAt} IS NULL), 0)`,
           movementCount: sql<string>`COUNT(*)`,
         })
         .from(capitalMovements)

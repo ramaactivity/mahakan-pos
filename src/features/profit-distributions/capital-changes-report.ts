@@ -74,20 +74,28 @@ export async function fetchCapitalChangesReport(args: {
     .orderBy(asc(pengelola.fullName));
 
   /* Aggregate movements per holder. */
+  /* Sesi AE-268 — one row per holder (kind is no longer a GROUP BY key: the
+   * FILTERs already split by kind). Grouping by kind made each row's
+   * saldoAwal cover a single kind, so withdrawals before the period never
+   * reduced the opening balance.
+   * Reversed dividend_credit / withdrawal rows are skipped: their reversal
+   * leaves a kind='reversal' counter row that this report does not read.
+   * (Talangan reversals instead add a negative 'adjustment' row, which IS
+   * read — so the reversed_at filter must not apply to top_up/adjustment.) */
+  const live = sql`(${capitalMovements.kind} NOT IN ('dividend_credit', 'withdrawal') OR ${capitalMovements.reversedAt} IS NULL)`;
   const movements = await db
     .select({
       holderType: capitalMovements.holderType,
       holderId: capitalMovements.holderId,
-      kind: capitalMovements.kind,
-      saldoAwal: sql<string>`COALESCE(SUM(${capitalMovements.amount}) FILTER (WHERE ${capitalMovements.occurredAt} < ${periodStartDate} AND ${capitalMovements.kind} IN ('initial_deposit', 'top_up', 'dividend_credit', 'adjustment')), 0) - COALESCE(SUM(${capitalMovements.amount}) FILTER (WHERE ${capitalMovements.occurredAt} < ${periodStartDate} AND ${capitalMovements.kind} = 'withdrawal'), 0)`,
+      saldoAwal: sql<string>`COALESCE(SUM(${capitalMovements.amount}) FILTER (WHERE ${capitalMovements.occurredAt} < ${periodStartDate} AND ${capitalMovements.kind} IN ('initial_deposit', 'top_up', 'dividend_credit', 'adjustment') AND ${live}), 0) - COALESCE(SUM(${capitalMovements.amount}) FILTER (WHERE ${capitalMovements.occurredAt} < ${periodStartDate} AND ${capitalMovements.kind} = 'withdrawal' AND ${live}), 0)`,
       setoran: sql<string>`COALESCE(SUM(${capitalMovements.amount}) FILTER (WHERE ${capitalMovements.occurredAt} BETWEEN ${periodStartDate} AND ${periodEndDate} AND ${capitalMovements.kind} IN ('initial_deposit', 'top_up')), 0)`,
-      dividen: sql<string>`COALESCE(SUM(${capitalMovements.amount}) FILTER (WHERE ${capitalMovements.occurredAt} BETWEEN ${periodStartDate} AND ${periodEndDate} AND ${capitalMovements.kind} = 'dividend_credit'), 0)`,
-      withdrawal: sql<string>`COALESCE(SUM(${capitalMovements.amount}) FILTER (WHERE ${capitalMovements.occurredAt} BETWEEN ${periodStartDate} AND ${periodEndDate} AND ${capitalMovements.kind} = 'withdrawal'), 0)`,
+      dividen: sql<string>`COALESCE(SUM(${capitalMovements.amount}) FILTER (WHERE ${capitalMovements.occurredAt} BETWEEN ${periodStartDate} AND ${periodEndDate} AND ${capitalMovements.kind} = 'dividend_credit' AND ${live}), 0)`,
+      withdrawal: sql<string>`COALESCE(SUM(${capitalMovements.amount}) FILTER (WHERE ${capitalMovements.occurredAt} BETWEEN ${periodStartDate} AND ${periodEndDate} AND ${capitalMovements.kind} = 'withdrawal' AND ${live}), 0)`,
       adjustment: sql<string>`COALESCE(SUM(${capitalMovements.amount}) FILTER (WHERE ${capitalMovements.occurredAt} BETWEEN ${periodStartDate} AND ${periodEndDate} AND ${capitalMovements.kind} = 'adjustment'), 0)`,
     })
     .from(capitalMovements)
     .where(eq(capitalMovements.outletId, outletId))
-    .groupBy(capitalMovements.holderType, capitalMovements.holderId, capitalMovements.kind);
+    .groupBy(capitalMovements.holderType, capitalMovements.holderId);
 
   /* Sesi AE-63 phase3 P3.4 — pivot + total aggregation di-pindah ke pure
    * helper `buildCapitalChangesReport` (capital-changes-pure.ts) supaya
