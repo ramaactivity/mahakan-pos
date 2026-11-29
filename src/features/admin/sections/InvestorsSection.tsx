@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useCallback, useMemo, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   Banknote,
@@ -35,6 +35,7 @@ import {
 import { hasPermission, type Role } from "@/lib/auth/rbac";
 import { formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import {
   deleteInvestor,
   getTotalModalInvestors,
@@ -198,6 +199,7 @@ function InvestorsTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
   const [docsFor, setDocsFor] = useState<{ id: string; fullName: string } | null>(null);
   const docCounts = usePartyDocCounts("investor", canDocs);
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search.trim(), 300);
   const [statusFilter, setStatusFilter] = useState<InvestorStatus | "all">(
     "active",
   );
@@ -212,10 +214,10 @@ function InvestorsTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
    * tab switch / window focus pasti cek fresh data (mencegah scenario owner
    * import 73 investor di wizard, lalu tab switch, lihat 0 ditampilkan). */
   const investorsQuery = useQuery({
-    queryKey: ["investors", { search, statusFilter }],
+    queryKey: ["investors", { search: debouncedSearch, statusFilter }],
     queryFn: async () => {
       const res = await listInvestors({
-        search: search || undefined,
+        search: debouncedSearch || undefined,
         status: statusFilter,
         pageSize: 200,
       });
@@ -224,6 +226,9 @@ function InvestorsTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
     },
     staleTime: 2 * 60 * 1000,
     refetchOnMount: "always",
+    /* Sesi AE-268 — daftar lama tetap tampil selama hasil baru dimuat;
+     * dulu tiap ketikan/ganti filter mengosongkan daftar jadi kerangka abu. */
+    placeholderData: keepPreviousData,
   });
 
   const totalQuery = useQuery({
@@ -263,15 +268,14 @@ function InvestorsTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
     [qc, confirm],
   );
 
-  /* Sesi AE-68 — Pakai removeQueries + refetchQueries untuk hard-invalidate
-   * supaya cache stale (mis. owner barusan import 73 investor tapi UI masih
-   * show 0 dari cache) langsung di-replace. invalidateQueries solo cuma mark
-   * stale, kalau ada race antara observer mount + cache pop bisa miss. */
+  /* Sesi AE-268 — dulu removeQueries + refetch (AE-68): cache dibuang dulu,
+   * jadi seluruh daftar berkedip jadi kerangka abu tiap habis simpan.
+   * invalidate refetchType "all" tetap memuat ulang semua (termasuk filter
+   * yang sedang tidak tampil) tapi daftar lama dibiarkan sampai yang baru
+   * datang. */
   const refresh = useCallback(() => {
-    qc.removeQueries({ queryKey: ["investors"] });
-    qc.removeQueries({ queryKey: ["investors-total"] });
-    qc.refetchQueries({ queryKey: ["investors"] });
-    qc.refetchQueries({ queryKey: ["investors-total"] });
+    void qc.invalidateQueries({ queryKey: ["investors"], refetchType: "all" });
+    void qc.invalidateQueries({ queryKey: ["investors-total"], refetchType: "all" });
   }, [qc]);
 
   const statusOptions: SelectOption[] = [
@@ -402,10 +406,7 @@ function InvestorsTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
             variant="outline"
             size="sm"
             className="mt-3"
-            onClick={() => {
-              qc.removeQueries({ queryKey: ["investors"] });
-              void investorsQuery.refetch();
-            }}
+            onClick={() => void investorsQuery.refetch()}
           >
             Coba Lagi
           </Button>
@@ -527,12 +528,9 @@ function PengelolaTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
   );
 
   const refresh = useCallback(() => {
-    /* Sesi AE-68 — Hard refresh (remove + refetch) supaya cache stale
-     * langsung di-replace, mirror investor pattern. */
-    qc.removeQueries({ queryKey: ["pengelola"] });
-    qc.removeQueries({ queryKey: ["pengelola-total"] });
-    qc.refetchQueries({ queryKey: ["pengelola"] });
-    qc.refetchQueries({ queryKey: ["pengelola-total"] });
+    /* Sesi AE-268 — invalidate, bukan remove: daftar tidak berkedip. */
+    void qc.invalidateQueries({ queryKey: ["pengelola"], refetchType: "all" });
+    void qc.invalidateQueries({ queryKey: ["pengelola-total"], refetchType: "all" });
   }, [qc]);
 
   const totalDividendYtd = useMemo(

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import {
   Button,
@@ -45,6 +45,7 @@ export function CapitalChangesReportView() {
       if (!isOk(res)) throw new Error(res.error.message);
       return res.data;
     },
+    placeholderData: keepPreviousData,
   });
 
   const report = reportQuery.data;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   ArrowRightLeft,
@@ -96,6 +96,7 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
       return res.data;
     },
     staleTime: 30 * 1000,
+    placeholderData: keepPreviousData,
   });
 
   const repaymentsQuery = useQuery({
@@ -189,17 +190,19 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
             <HandCoins className="size-5 text-warning-700 mt-0.5" />
             <div>
               <p className="text-xs uppercase tracking-wide text-neutral-500">
-                Total Hutang Outstanding
+                Sisa Hutang
               </p>
-              <p className="text-xl font-bold text-warning-700 font-mono">
+              <div className="text-xl font-bold text-warning-700 font-mono tabular-nums">
                 {summaryQuery.isLoading ? (
                   <Skeleton className="h-7 w-32" />
+                ) : summaryQuery.isError ? (
+                  <span className="text-sm font-medium text-danger-700">Gagal dimuat</span>
                 ) : (
                   formatRupiah(summary?.totalOutstanding ?? 0)
                 )}
-              </p>
+              </div>
               <p className="text-[11px] text-neutral-600">
-                {summary?.activeCount ?? 0} kreditur aktif
+                {summaryQuery.isError ? "Tekan Muat ulang" : `${summary?.activeCount ?? 0} kreditur aktif`}
               </p>
             </div>
           </div>
@@ -209,17 +212,19 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
             <Banknote className="size-5 text-danger-700 mt-0.5" />
             <div>
               <p className="text-xs uppercase tracking-wide text-neutral-500">
-                Bunga YTD (Tahun Ini)
+                Bunga Dibayar Tahun Ini
               </p>
-              <p className="text-xl font-bold text-danger-700 font-mono">
+              <div className="text-xl font-bold text-danger-700 font-mono tabular-nums">
                 {summaryQuery.isLoading ? (
                   <Skeleton className="h-7 w-32" />
+                ) : summaryQuery.isError ? (
+                  <span className="text-sm font-medium text-danger-700">Gagal dimuat</span>
                 ) : (
                   formatRupiah(summary?.interestYtd ?? 0)
                 )}
-              </p>
+              </div>
               <p className="text-[11px] text-neutral-600">
-                Total beban bunga dibayar tahun ini
+                Sejak 1 Januari
               </p>
             </div>
           </div>
@@ -231,19 +236,21 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
               <p className="text-xs uppercase tracking-wide text-neutral-500">
                 Riwayat Cicilan
               </p>
-              <p className="text-xl font-bold text-neutral-900">
+              <div className="text-xl font-bold text-neutral-900 tabular-nums">
                 {repaymentsQuery.isLoading ? (
                   <Skeleton className="h-7 w-12" />
+                ) : repaymentsQuery.isError ? (
+                  <span className="text-sm font-medium text-danger-700">Gagal dimuat</span>
                 ) : (
                   `${repayments.length} transaksi`
                 )}
-              </p>
+              </div>
               <Button
                 variant="ghost"
                 onClick={refreshAll}
                 className="mt-1 h-auto p-0 text-[11px] text-mahakan-green-700"
               >
-                <RefreshCw className="size-3" /> Refresh
+                <RefreshCw className="size-3" /> Muat ulang
               </Button>
             </div>
           </div>
