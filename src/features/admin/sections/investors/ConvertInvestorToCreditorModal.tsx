@@ -126,8 +126,8 @@ export function ConvertInvestorToCreditorModal({
             value: i.id,
             label: i.fullName,
             hint: disabled
-              ? `⚠ saldo dividen Rp ${i.dividendBalance.toLocaleString("id-ID")} — tarik dulu`
-              : `Modal ${formatRupiah(i.modalDisetor)} · Share ${Number(i.sharePct ?? 0).toFixed(2)}%`,
+              ? `Saldo bagi hasil Rp ${i.dividendBalance.toLocaleString("id-ID")} — cairkan dulu`
+              : `Modal ${formatRupiah(i.modalDisetor)} · Saham ${Number(i.sharePct ?? 0).toFixed(2)}%`,
             disabled,
           };
         }),
@@ -157,7 +157,7 @@ export function ConvertInvestorToCreditorModal({
       return;
     }
     if (exitReason.trim().length < 5) {
-      toast.error("Alasan exit min 5 karakter");
+      toast.error("Tulis alasan, minimal 5 huruf");
       return;
     }
     if (
@@ -193,7 +193,7 @@ export function ConvertInvestorToCreditorModal({
       return;
     }
     toast.success(
-      `Investor "${selected.fullName}" di-convert jadi kreditur. Jurnal di-post.`,
+      `${selected.fullName} sekarang tercatat sebagai kreditur`,
     );
     onSaved();
   }
@@ -204,8 +204,8 @@ export function ConvertInvestorToCreditorModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Convert Investor → Kreditur"
-      description="Re-classify modal investor existing menjadi hutang kreditur (equity → liability)."
+      title="Pindahkan Investor jadi Kreditur"
+      description="Modal investor ini dicatat ulang sebagai pinjaman yang harus dikembalikan usaha."
       size="2xl"
       footer={
         <>
@@ -217,7 +217,7 @@ export function ConvertInvestorToCreditorModal({
             loading={submitting}
             disabled={!canSubmit}
           >
-            Convert Sekarang
+            Pindahkan Sekarang
           </Button>
         </>
       }
@@ -228,7 +228,7 @@ export function ConvertInvestorToCreditorModal({
           <Skeleton className="h-10 w-full" />
         ) : (
           <Combobox
-            label="Pilih Investor *"
+            label="Pilih Investor"
             options={investorOptions}
             value={investorId}
             onChange={setInvestorId}
@@ -253,7 +253,7 @@ export function ConvertInvestorToCreditorModal({
               </div>
               <div>
                 <p className="uppercase tracking-wide text-neutral-500">
-                  Share %
+                  % Saham
                 </p>
                 <p className="font-mono font-semibold text-neutral-900">
                   {Number(selected.sharePct ?? 0).toFixed(2)}%
@@ -261,12 +261,12 @@ export function ConvertInvestorToCreditorModal({
               </div>
               <div>
                 <p className="uppercase tracking-wide text-neutral-500">
-                  Saldo Dividen
+                  Saldo Bagi Hasil
                 </p>
                 <p
                   className={
                     selected.dividendBalance > 0
-                      ? "font-mono font-semibold text-danger-700"
+                      ? "font-mono font-semibold text-danger-600"
                       : "font-mono font-semibold text-mahakan-green-700"
                   }
                 >
@@ -283,12 +283,12 @@ export function ConvertInvestorToCreditorModal({
               </div>
             </div>
             {selected.dividendBalance > 0 ? (
-              <div className="mt-2 flex items-start gap-2 rounded-md border border-danger-300 bg-danger-50 p-2 text-[11px] text-danger-700">
+              <div className="mt-2 flex items-start gap-2 rounded-md border border-danger-500/40 bg-danger-100 p-2 text-[11px] text-danger-600">
                 <AlertTriangle className="mt-0.5 size-3 shrink-0" />
                 <p>
-                  Investor masih punya saldo dividen{" "}
-                  <b>{formatRupiah(selected.dividendBalance)}</b>. Tarik dulu
-                  via tab Saldo & Pencairan sebelum convert.
+                  Investor masih punya saldo bagi hasil{" "}
+                  <b>{formatRupiah(selected.dividendBalance)}</b>. Cairkan dulu
+                  di tab Saldo &amp; Pencairan sebelum dipindahkan.
                 </p>
               </div>
             ) : null}
@@ -336,7 +336,7 @@ export function ConvertInvestorToCreditorModal({
             }
           />
           <DatePicker
-            label="Tanggal Mulai *"
+            label="Tanggal Mulai"
             value={startDate}
             onChange={(v) => setStartDate(v ?? today())}
             clearable={false}
@@ -351,12 +351,12 @@ export function ConvertInvestorToCreditorModal({
         </div>
 
         <Input
-          label="Alasan Exit *"
+          label="Alasan"
           value={exitReason}
           onChange={(e) => setExitReason(e.target.value)}
-          placeholder="mis. negotiate jadi hutang berbunga, investor minta exit"
+          placeholder="mis. investor minta modalnya dikembalikan bertahap"
           maxLength={500}
-          hint="Min 5 karakter — tercatat di audit log + investor.exitReason"
+          hint="Minimal 5 huruf — disimpan di riwayat investor"
           required
         />
 
@@ -371,21 +371,12 @@ export function ConvertInvestorToCreditorModal({
         {selected && parsedPrincipal > 0 && !overPrincipal ? (
           <div className="rounded-md border border-mahakan-green-300 bg-mahakan-green-50 p-3 text-xs">
             <p className="mb-2 flex items-center gap-2 font-semibold text-mahakan-green-700">
-              <ArrowRight className="size-3" /> Preview Jurnal
+              <ArrowRight className="size-3" /> Yang tercatat di pembukuan
             </p>
-            <div className="space-y-0.5 font-mono text-[11px] text-neutral-800">
-              <p>
-                Dr 3101 Modal Owner ............{" "}
-                {formatRupiah(parsedPrincipal)}
-              </p>
-              <p className="pl-4">
-                Cr 2150 Hutang Kreditur ........{" "}
-                {formatRupiah(parsedPrincipal)}
-              </p>
-            </div>
-            <p className="mt-2 text-[10.5px] italic text-neutral-600">
-              Re-classify equity (modal owner) ke liability (hutang kreditur).
-              Tidak ada cash flow.
+            <p className="text-[11px] text-neutral-800">
+              Modal investor berkurang {formatRupiah(parsedPrincipal)} dan
+              hutang ke kreditur bertambah {formatRupiah(parsedPrincipal)}.
+              Tidak ada uang yang keluar atau masuk sekarang.
             </p>
           </div>
         ) : null}
@@ -394,11 +385,11 @@ export function ConvertInvestorToCreditorModal({
           <div className="flex items-start gap-2 rounded-md border border-warning-300 bg-warning-50 p-2 text-[11px] text-warning-800">
             <AlertTriangle className="mt-0.5 size-3 shrink-0" />
             <p>
-              Share <b>{Number(selected.sharePct ?? 0).toFixed(2)}%</b> dari{" "}
-              {selected.fullName} akan jadi treasury (sisa) — masuk pengelola
-              pool di compute distribusi berikutnya. Atau rebalance manual ke
-              investor lain via Mutasi Saham sebelum convert kalau mau dijaga
-              di kolam investor.
+              Saham <b>{Number(selected.sharePct ?? 0).toFixed(2)}%</b> milik{" "}
+              {selected.fullName} akan jadi milik usaha — bagian bagi hasilnya
+              masuk ke pengelola mulai perhitungan berikutnya. Kalau saham ini
+              mau tetap di tangan investor, pindahkan dulu ke investor lain
+              lewat tab Mutasi Saham.
             </p>
           </div>
         ) : null}

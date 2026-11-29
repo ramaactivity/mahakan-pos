@@ -393,8 +393,8 @@ function InvestorsTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
       ) : investorsQuery.isError ? (
         /* Sesi AE-68 hotfix — display error supaya tidak silent saat
          * server action throw. Plus tombol Retry untuk manual refetch. */
-        <div className="rounded-lg border border-danger-300 bg-danger-50 p-6 text-center">
-          <p className="text-sm font-semibold text-danger-700">
+        <div className="rounded-lg border border-danger-500/40 bg-danger-100 p-6 text-center">
+          <p className="text-sm font-semibold text-danger-600">
             Data investor gagal dimuat
           </p>
           <p className="mt-1 text-xs text-danger-600">
@@ -1279,8 +1279,8 @@ function LoadError({
   onRetry: () => void;
 }) {
   return (
-    <div className="rounded-lg border border-danger-300 bg-danger-50 p-6 text-center">
-      <p className="text-sm font-semibold text-danger-700">{what} gagal dimuat</p>
+    <div className="rounded-lg border border-danger-500/40 bg-danger-100 p-6 text-center">
+      <p className="text-sm font-semibold text-danger-600">{what} gagal dimuat</p>
       <p className="mt-1 text-xs text-danger-600">
         {error instanceof Error ? error.message : "Periksa koneksi internet, lalu coba lagi."}
       </p>

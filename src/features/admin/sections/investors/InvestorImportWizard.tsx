@@ -108,7 +108,7 @@ function mapRow(
   if (idx.status >= 0 && get(idx.status).trim() && !status) {
     return {
       ok: false,
-      reason: `Status tidak dikenal: "${get(idx.status)}" (pakai active/inactive/exited)`,
+      reason: `Status tidak dikenal: "${get(idx.status)}" (isi active, inactive, atau exited)`,
     };
   }
   return {
@@ -187,7 +187,7 @@ export function InvestorImportWizard({
         parseErrors: [
           {
             row: 0,
-            reason: 'CSV harus punya kolom "Nama Lengkap" + "Besaran Investasi"',
+            reason: 'File harus punya kolom "Nama Lengkap" dan "Besaran Investasi"',
           },
         ],
         delimiter,
@@ -242,7 +242,7 @@ export function InvestorImportWizard({
   async function handleConfirm() {
     if (submitting) return;
     if (parsed.parsedRows.length === 0) {
-      toast.error("Tidak ada baris valid untuk di-import");
+      toast.error("Tidak ada baris yang bisa diimpor");
       return;
     }
     setSubmitting(true);
@@ -342,7 +342,7 @@ export function InvestorImportWizard({
       "template-import-investor-mahakan.csv",
       rowsToCsv(headers, sample),
     );
-    toast.success("Template CSV ter-download — isi data lalu upload");
+    toast.success("Contoh file terunduh — isi datanya lalu unggah di sini");
   }
 
   const totalModal = parsed.parsedRows.reduce(
@@ -361,8 +361,8 @@ export function InvestorImportWizard({
     <Modal
       open={open}
       onClose={handleClose}
-      title="Import Investor dari CSV"
-      description="Bulk import dari Sheets MAHAKAN BUSINESS DASHBOARD."
+      title="Impor Investor dari File"
+      description="Masukkan banyak investor sekaligus dari file CSV (misalnya hasil unduhan Google Sheets)."
       size="xl"
       footer={
         step === "result" ? (
@@ -378,7 +378,7 @@ export function InvestorImportWizard({
                 loading={submitting}
                 disabled={parsed.parsedRows.length === 0}
               >
-                Import {parsed.parsedRows.length} Investor
+                Impor {parsed.parsedRows.length} Investor
               </Button>
             ) : null}
           </>
@@ -395,11 +395,11 @@ export function InvestorImportWizard({
               </div>
               <div className="flex-1">
                 <h4 className="text-sm font-semibold text-mahakan-green-900">
-                  Belum punya CSV?
+                  Belum punya filenya?
                 </h4>
                 <p className="mt-0.5 text-xs text-neutral-700">
-                  Download template Excel/CSV dengan kolom dan format yang
-                  sudah benar. Tinggal isi data lalu upload kembali.
+                  Unduh contoh file dengan kolom yang sudah benar, isi datanya,
+                  lalu unggah di sini.
                 </p>
               </div>
               <Button
@@ -407,7 +407,7 @@ export function InvestorImportWizard({
                 size="sm"
                 onClick={handleDownloadTemplate}
               >
-                <Download className="mr-1.5 size-4" /> Template
+                <Download className="mr-1.5 size-4" /> Unduh Contoh
               </Button>
             </div>
           </div>
@@ -415,13 +415,13 @@ export function InvestorImportWizard({
           <div className="rounded-lg border-2 border-dashed border-neutral-300 bg-neutral-50 p-6 text-center">
             <Upload className="mx-auto size-8 text-neutral-400" />
             <p className="mt-2 text-sm font-medium text-neutral-700">
-              Pilih file CSV (max 500 baris)
+              Pilih file CSV (maksimal 500 baris)
             </p>
             <p className="mt-1 text-xs text-neutral-500">
-              Auto-detect kolom: Nama Lengkap, Tanggal Lahir, Alamat,
+              Kolom yang dibaca: Nama Lengkap, Tanggal Lahir, Alamat,
               Besaran Investasi, Bank, No Rekening, Atas Nama, Telefon,
-              Instagram, Email, Pekerjaan. <b>Optional v2:</b> Share %,
-              Saldo Dividen, Status (active/inactive/exited).
+              Instagram, Email, Pekerjaan. <b>Boleh ada:</b> Share %, Saldo
+              Dividen, Status (active / inactive / exited).
             </p>
             <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-full border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-800 transition-colors hover:border-mahakan-green-700 focus-within:ring-2 focus-within:ring-mahakan-green-500/40">
               <Upload className="size-4" aria-hidden /> Pilih file
@@ -439,14 +439,14 @@ export function InvestorImportWizard({
 
           <div className="grid gap-2 sm:grid-cols-2">
             <div className="rounded-md border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900">
-              <p className="mb-1 font-semibold">💡 Anti-duplikat</p>
-              <p>Auto-skip baris dengan NIK / nama yang sudah ada
-                (case-insensitive).</p>
+              <p className="mb-1 font-semibold">Tidak ada data kembar</p>
+              <p>Baris dengan NIK atau nama yang sudah terdaftar dilewati
+                (huruf besar-kecil tidak dibedakan).</p>
             </div>
             <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-              <p className="mb-1 font-semibold">⚠️ Format tanggal</p>
-              <p>Pakai YYYY-MM-DD (mis. 1999-06-02) atau text bulan
-                (&ldquo;02 June 1999&rdquo;).</p>
+              <p className="mb-1 font-semibold">Format tanggal</p>
+              <p>Tulis tahun-bulan-tanggal (mis. 1999-06-02) atau dengan nama
+                bulan (&ldquo;02 June 1999&rdquo;).</p>
             </div>
           </div>
         </div>
@@ -477,13 +477,12 @@ export function InvestorImportWizard({
           {parsed.fractionAutoScaled ? (
             <div className="rounded-md border border-blue-300 bg-blue-50 p-3 text-xs text-blue-900">
               <p className="font-semibold">
-                ℹ️ Share % auto-konversi dari format desimal Excel
+                Persen saham dikonversi otomatis
               </p>
               <p className="mt-0.5">
-                Kolom Share % terdeteksi pakai format Excel &ldquo;Percent&rdquo; (underlying
-                value 0–1, mis. <code>0,0862</code>). Sistem otomatis mengalikan
-                100 supaya jadi persentase (0,0862 → 8,62%). Cek tabel di bawah
-                — kalau nilai-nya sudah benar, lanjut import.
+                Kolom Share % di file tersimpan sebagai pecahan (mis. 0,0862),
+                jadi sistem mengalikan 100 (0,0862 → 8,62%). Cek tabel di bawah
+                — kalau angkanya sudah benar, lanjutkan impor.
               </p>
             </div>
           ) : null}
@@ -491,8 +490,8 @@ export function InvestorImportWizard({
           {hugeModalRows.length > 0 ? (
             <div className="rounded-md border border-warning-400 bg-warning-50 p-3 text-xs text-warning-900">
               <p className="font-semibold">
-                ⚠️ Ada {hugeModalRows.length} baris dengan modal {">"} Rp 1
-                milyar
+                Ada {hugeModalRows.length} baris dengan modal lebih dari Rp 1
+                miliar
               </p>
               <p className="mt-0.5">
                 Cek apakah tidak salah tambah nol. Mahakan total modal sekitar
@@ -519,7 +518,7 @@ export function InvestorImportWizard({
            * sudah ada, update field nominal/email/dll). */}
           <fieldset className="rounded-lg border border-neutral-200 bg-neutral-50 p-3">
             <legend className="px-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-600">
-              Mode Import
+              Cara impor
             </legend>
             <div className="grid gap-2 sm:grid-cols-2">
               <label
@@ -550,11 +549,11 @@ export function InvestorImportWizard({
                 </span>
                 <span>
                   <span className="block font-semibold text-neutral-900">
-                    Tambah Saja (Skip Duplikat)
+                    Tambah yang baru saja
                   </span>
                   <span className="mt-0.5 block text-[11px] text-neutral-600">
-                    Kalau nama / NIK sudah ada di sistem, baris itu di-skip.
-                    Cocok untuk import pertama kali dari Sheets.
+                    Kalau nama atau NIK sudah terdaftar, baris itu dilewati.
+                    Cocok untuk impor pertama kali.
                   </span>
                 </span>
               </label>
@@ -703,7 +702,7 @@ export function InvestorImportWizard({
             <div className="rounded-md bg-emerald-50 p-4 text-center">
               <CheckCircle2 className="mx-auto size-10 text-emerald-600" />
               <p className="mt-2 text-base font-semibold text-emerald-900">
-                Import selesai
+                Impor selesai
               </p>
               <p className="text-xs text-emerald-800">
                 {result.inserted} baru ditambahkan
@@ -724,7 +723,7 @@ export function InvestorImportWizard({
                 tone={result.updated > 0 ? "success" : "neutral"}
               />
               <Stat
-                label="Di-skip"
+                label="Dilewati"
                 value={result.skippedDuplicate}
                 tone={result.skippedDuplicate > 0 ? "warning" : "neutral"}
               />
@@ -732,13 +731,14 @@ export function InvestorImportWizard({
             {result.skippedDuplicate > 0 ? (
               <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
                 <p className="font-semibold">
-                  💡 {result.skippedDuplicate} baris di-skip karena nama / NIK
-                  sudah ada di sistem.
+                  {result.skippedDuplicate} baris dilewati karena nama atau NIK
+                  sudah terdaftar.
                 </p>
                 <p className="mt-1">
-                  Kalau lo mau <strong>update</strong> data investor yang sudah
-                  ada (mis. koreksi nominal/email), upload ulang dengan mode
-                  <strong> Tambah / Update (Upsert)</strong> di step preview.
+                  Untuk memperbarui data diri investor yang sudah ada (HP,
+                  email, rekening), unggah ulang dan pilih{" "}
+                  <strong>Tambah baru + perbarui data diri</strong>. Modal dan
+                  saldo tidak ikut berubah — ubah lewat menu transaksinya.
                 </p>
               </div>
             ) : null}

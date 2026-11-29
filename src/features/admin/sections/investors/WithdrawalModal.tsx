@@ -177,7 +177,7 @@ export function WithdrawalModal({
             <span className="font-semibold">{investorName}</span>
           </div>
           <div className="mt-1 flex items-baseline justify-between">
-            <span>Saldo Dividen</span>
+            <span>Saldo Bagi Hasil</span>
             <span className="font-bold text-mahakan-green-900">
               {formatRupiah(dividendBalance)}
             </span>
@@ -213,13 +213,14 @@ export function WithdrawalModal({
           </div>
         ) : bankList.length === 0 ? (
           <div className="rounded-md border border-warning-300 bg-warning-50 p-2 text-xs text-warning-700">
-            ⚠ Belum ada master bank. Tambah dulu di Pengaturan → Rekening
-            Bank.
+            Belum ada rekening usaha yang terdaftar. Tambahkan dulu di
+            Pengaturan → Rekening Bank.
           </div>
         ) : (
           <Select
-            label="Bank Tujuan"
-            placeholder="— Pilih bank —"
+            label="Dibayar dari rekening"
+            hint="Rekening usaha yang mengirim uangnya ke investor"
+            placeholder="Pilih rekening"
             options={bankList
               .filter((b) => b.isActive)
               .map((b) => ({
@@ -242,11 +243,11 @@ export function WithdrawalModal({
 
         {/* Sesi AE-80 — journal preview */}
         {validation.ok && parsedAmount > 0 ? (
-          <div className="rounded-md border border-neutral-200 bg-neutral-50 p-2 text-[11px] font-mono text-neutral-700">
-            <p className="mb-1 font-semibold not-italic">Preview Jurnal:</p>
-            <p>Dr 2160 Hutang Dividen ............ {formatRupiah(parsedAmount)}</p>
-            <p>&nbsp;&nbsp;Cr Bank (resolved) ......... {formatRupiah(parsedAmount)}</p>
-          </div>
+          <p className="rounded-md border border-neutral-200 bg-neutral-50 p-2 text-[11px] text-neutral-700">
+            Di pembukuan: uang keluar dari rekening yang dipilih{" "}
+            {formatRupiah(parsedAmount)} dan saldo bagi hasil investor
+            berkurang sebesar itu.
+          </p>
         ) : null}
 
         {amount && !validation.ok && parsedAmount > 0 ? (

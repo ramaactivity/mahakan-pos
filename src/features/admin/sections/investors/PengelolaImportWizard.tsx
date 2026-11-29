@@ -151,7 +151,7 @@ export function PengelolaImportWizard({ open, onClose, onImported }: Props) {
         parseErrors: [
           {
             row: 0,
-            reason: 'CSV harus punya kolom "Nama Lengkap" + "Modal Disetor"',
+            reason: 'File harus punya kolom "Nama Lengkap" dan "Modal Disetor"',
           },
         ],
       };
@@ -175,7 +175,7 @@ export function PengelolaImportWizard({ open, onClose, onImported }: Props) {
   async function handleConfirm() {
     if (submitting) return;
     if (parsed.parsedRows.length === 0) {
-      toast.error("Tidak ada baris valid");
+      toast.error("Tidak ada baris yang bisa diimpor");
       return;
     }
     setSubmitting(true);
@@ -263,7 +263,7 @@ export function PengelolaImportWizard({ open, onClose, onImported }: Props) {
       "template-import-pengelola-mahakan.csv",
       rowsToCsv(headers, sample),
     );
-    toast.success("Template CSV ter-download");
+    toast.success("Contoh file terunduh");
   }
 
   const totalModal = parsed.parsedRows.reduce((s, r) => s + r.modalDisetor, 0);
@@ -276,8 +276,8 @@ export function PengelolaImportWizard({ open, onClose, onImported }: Props) {
     <Modal
       open={open}
       onClose={handleClose}
-      title="Import Pengelola dari CSV"
-      description="Bulk import 5 pengelola Mahakan Coffee."
+      title="Impor Pengelola dari File"
+      description="Masukkan data pengelola sekaligus dari file CSV."
       size="xl"
       footer={
         step === "result" ? (
@@ -293,7 +293,7 @@ export function PengelolaImportWizard({ open, onClose, onImported }: Props) {
                 loading={submitting}
                 disabled={parsed.parsedRows.length === 0}
               >
-                Import {parsed.parsedRows.length} Pengelola
+                Impor {parsed.parsedRows.length} Pengelola
               </Button>
             ) : null}
           </>
@@ -309,7 +309,7 @@ export function PengelolaImportWizard({ open, onClose, onImported }: Props) {
               </div>
               <div className="flex-1">
                 <h4 className="text-sm font-semibold text-mahakan-green-900">
-                  Belum punya CSV?
+                  Belum punya filenya?
                 </h4>
                 <p className="mt-0.5 text-xs text-neutral-700">
                   Download template dengan kolom yang sudah benar.
@@ -320,7 +320,7 @@ export function PengelolaImportWizard({ open, onClose, onImported }: Props) {
                 size="sm"
                 onClick={handleDownloadTemplate}
               >
-                <Download className="mr-1.5 size-4" /> Template
+                <Download className="mr-1.5 size-4" /> Unduh Contoh
               </Button>
             </div>
           </div>
@@ -328,12 +328,12 @@ export function PengelolaImportWizard({ open, onClose, onImported }: Props) {
           <div className="rounded-lg border-2 border-dashed border-neutral-300 bg-neutral-50 p-6 text-center">
             <Upload className="mx-auto size-8 text-neutral-400" />
             <p className="mt-2 text-sm font-medium text-neutral-700">
-              Pilih file CSV (max 100 baris)
+              Pilih file CSV (maksimal 100 baris)
             </p>
             <p className="mt-1 text-xs text-neutral-500">
-              Auto-detect kolom: Nama Lengkap, NIK, Email, Telefon, Alamat,
+              Kolom yang dibaca: Nama Lengkap, NIK, Email, Telefon, Alamat,
               Tanggal Lahir, Bank, No Rekening, Atas Nama, Modal Disetor.
-              <b>Optional:</b> Saldo Dividen, Status.
+              <b>Boleh ada:</b> Saldo Dividen, Status.
             </p>
             <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-full border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-800 transition-colors hover:border-mahakan-green-700 focus-within:ring-2 focus-within:ring-mahakan-green-500/40">
               <Upload className="size-4" aria-hidden /> Pilih file
@@ -351,14 +351,14 @@ export function PengelolaImportWizard({ open, onClose, onImported }: Props) {
 
           <div className="grid gap-2 sm:grid-cols-2">
             <div className="rounded-md border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900">
-              <p className="mb-1 font-semibold">💡 Anti-duplikat</p>
-              <p>Auto-skip kalau nama pengelola sudah ada (case-insensitive).</p>
+              <p className="mb-1 font-semibold">Tidak ada data kembar</p>
+              <p>Dilewati kalau nama pengelola sudah terdaftar (huruf besar-kecil tidak dibedakan).</p>
             </div>
             <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-              <p className="mb-1 font-semibold">⚠️ Saldo Dividen</p>
+              <p className="mb-1 font-semibold">Saldo bagi hasil</p>
               <p>
-                Saldo dividen replace nilai existing + trail capital_movement
-                adjustment dengan delta.
+                Hanya dipakai untuk pengelola baru. Saldo pengelola yang sudah
+                terdaftar tidak diubah lewat impor.
               </p>
             </div>
           </div>
@@ -379,14 +379,14 @@ export function PengelolaImportWizard({ open, onClose, onImported }: Props) {
             </span>
             {totalBalance > 0 ? (
               <span className="rounded-full bg-blue-100 px-3 py-1 text-blue-900">
-                Total saldo dividen: {formatRupiah(totalBalance)}
+                Total saldo bagi hasil: {formatRupiah(totalBalance)}
               </span>
             ) : null}
           </div>
 
           <fieldset className="rounded-lg border border-neutral-200 bg-neutral-50 p-3">
             <legend className="px-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-600">
-              Mode Import
+              Cara impor
             </legend>
             <div className="grid gap-2 sm:grid-cols-2">
               <label
@@ -417,10 +417,10 @@ export function PengelolaImportWizard({ open, onClose, onImported }: Props) {
                 </span>
                 <span>
                   <span className="block font-semibold text-neutral-900">
-                    Tambah Saja
+                    Tambah yang baru saja
                   </span>
                   <span className="mt-0.5 block text-[11px] text-neutral-600">
-                    Skip kalau nama sudah ada.
+                    Dilewati kalau nama sudah terdaftar.
                   </span>
                 </span>
               </label>
@@ -521,7 +521,7 @@ export function PengelolaImportWizard({ open, onClose, onImported }: Props) {
             <div className="rounded-md bg-emerald-50 p-4 text-center">
               <CheckCircle2 className="mx-auto size-10 text-emerald-600" />
               <p className="mt-2 text-base font-semibold text-emerald-900">
-                Import selesai
+                Impor selesai
               </p>
               <p className="text-xs text-emerald-800">
                 {result.inserted} baru

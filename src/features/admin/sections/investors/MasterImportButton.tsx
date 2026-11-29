@@ -244,8 +244,8 @@ export function MasterImportButton() {
       <Modal
         open={open}
         onClose={importing ? () => undefined : () => setOpen(false)}
-        title="Import Modal & Dividen dari Excel"
-        description="Upload file .xlsx yang generated dari template. Sheet INVESTOR + PENGELOLA + KREDITUR akan otomatis di-import. Preview muncul dulu sebelum data masuk."
+        title="Impor Modal & Dividen dari Excel"
+        description="Unggah file Excel yang dibuat dari Contoh Excel. Lembar INVESTOR, PENGELOLA, dan KREDITUR dibaca otomatis, dan ringkasannya tampil dulu sebelum data disimpan."
         size="lg"
         footer={
           <>
@@ -263,7 +263,7 @@ export function MasterImportButton() {
                 disabled={importing || totalRows === 0}
               >
                 <Upload className="size-4" />
-                Import {totalRows} baris
+                Impor {totalRows} baris
               </Button>
             ) : null}
           </>
@@ -272,30 +272,30 @@ export function MasterImportButton() {
         <div className="space-y-4 text-sm">
           {parsing ? (
             <div className="flex items-center gap-2 text-neutral-600">
-              <Loader2 className="size-4 animate-spin" /> Parsing file…
+              <Loader2 className="size-4 animate-spin" /> Membaca file…
             </div>
           ) : !parseResult ? (
             <div>
-              <label className="block text-xs font-medium text-neutral-700">
-                Pilih file .xlsx
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-800 transition-colors hover:border-mahakan-green-700 focus-within:ring-2 focus-within:ring-mahakan-green-500/40">
+                <Upload className="size-4" aria-hidden /> Pilih file Excel (.xlsx)
+                <input
+                  type="file"
+                  accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                  onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
+                  className="sr-only"
+                />
               </label>
-              <input
-                type="file"
-                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
-                className="mt-1 block w-full text-xs file:mr-3 file:rounded-md file:border-0 file:bg-mahakan-green-700 file:px-3 file:py-1.5 file:text-white file:hover:bg-mahakan-green-800"
-              />
               <p className="mt-2 rounded-md bg-info-50 px-3 py-2 text-[11px] text-info-700">
-                Belum punya template? Klik tombol{" "}
-                <strong>Contoh Excel</strong> di header dulu untuk download
-                template kosong.
+                Belum punya filenya? Tekan tombol{" "}
+                <strong>Contoh Excel</strong> di bagian atas halaman untuk
+                mengunduh file kosong.
               </p>
             </div>
           ) : results.length === 0 ? (
             <>
               <div className="rounded-md border border-neutral-200 bg-white p-3">
                 <p className="mb-2 font-medium text-neutral-900">
-                  Preview ({totalRows} baris valid)
+                  Siap diimpor: {totalRows} baris
                 </p>
                 <ul className="space-y-1 text-xs">
                   <li className="flex justify-between">
@@ -331,15 +331,15 @@ export function MasterImportButton() {
               </div>
 
               <Select
-                label="Mode import"
+                label="Cara impor"
                 options={[
                   {
                     value: "insert_only",
-                    label: "Insert only — skip yang sudah ada",
+                    label: "Tambah yang baru saja — yang sudah terdaftar dilewati",
                   },
                   {
                     value: "upsert",
-                    label: "Upsert — update kalau nama/NIK match",
+                    label: "Tambah baru + perbarui data diri yang sudah terdaftar",
                   },
                 ]}
                 value={mode}
@@ -360,23 +360,23 @@ export function MasterImportButton() {
               ) : null}
 
               {totalRows === 0 ? (
-                <p className="rounded-md bg-danger-50 px-3 py-2 text-xs text-danger-700">
-                  Tidak ada baris valid yang ditemukan. Cek file: header
-                  benar? Nama Lengkap + nominal (Modal/Investasi/Pokok)
-                  diisi?
+                <p className="rounded-md bg-danger-100 px-3 py-2 text-xs text-danger-600">
+                  Tidak ada baris yang bisa diimpor. Pastikan judul kolomnya
+                  sama dengan Contoh Excel, dan kolom Nama Lengkap serta
+                  nominal (Modal / Investasi / Pokok) terisi.
                 </p>
               ) : null}
             </>
           ) : (
             <div className="space-y-3">
               <p className="font-medium text-mahakan-green-800">
-                Import selesai. Ringkasan:
+                Impor selesai. Ringkasan:
               </p>
               <div className="overflow-x-auto rounded-md border border-neutral-200">
                 <table className="w-full text-xs">
                   <thead className="bg-neutral-50 text-[10px] uppercase text-neutral-500">
                     <tr>
-                      <th className="px-2 py-1.5 text-left">Sheet</th>
+                      <th className="px-2 py-1.5 text-left">Lembar</th>
                       <th className="px-2 py-1.5 text-right">Baru</th>
                       <th className="px-2 py-1.5 text-right">Update</th>
                       <th className="px-2 py-1.5 text-right">Skip</th>
@@ -396,7 +396,7 @@ export function MasterImportButton() {
                         <td className="px-2 py-1.5 text-right font-mono text-neutral-500">
                           {r.skipped}
                         </td>
-                        <td className="px-2 py-1.5 text-right font-mono text-danger-700">
+                        <td className="px-2 py-1.5 text-right font-mono text-danger-600">
                           {r.errors}
                         </td>
                       </tr>

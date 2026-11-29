@@ -89,7 +89,7 @@ export function CreditorFormModal({
       (investorsQuery.data ?? []).map((i) => ({
         value: i.id,
         label: i.fullName,
-        hint: `${i.status === "exited" ? "exited · " : i.status === "inactive" ? "inactive · " : ""}Modal ${formatRupiah(i.modalDisetor)}`,
+        hint: `${i.status === "exited" ? "keluar · " : i.status === "inactive" ? "tidak aktif · " : ""}Modal ${formatRupiah(i.modalDisetor)}`,
       })),
     [investorsQuery.data],
   );
@@ -274,7 +274,7 @@ export function CreditorFormModal({
 
         <div className="grid gap-3 md:grid-cols-2">
           <Input
-            label="Nama Lengkap *"
+            label="Nama Lengkap"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             required
@@ -370,8 +370,8 @@ export function CreditorFormModal({
               }
               hint={
                 receivedBankAccountId
-                  ? "Jurnal: Dr Bank / Cr 2150 Hutang Kreditur"
-                  : "Jurnal: Dr 3301 Penyesuaian Saldo / Cr 2150 (uang sudah masuk sebelum sistem)"
+                  ? "Uang pinjaman dicatat masuk ke rekening ini"
+                  : "Pilih ini kalau uangnya sudah masuk sebelum pakai sistem — tidak dicatat sebagai uang masuk baru"
               }
             />
           ) : null}
@@ -396,7 +396,7 @@ export function CreditorFormModal({
             }
           />
           <DatePicker
-            label="Tanggal Mulai *"
+            label="Tanggal Mulai"
             value={startDate}
             onChange={(v) => setStartDate(v ?? today())}
             clearable={false}

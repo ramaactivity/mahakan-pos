@@ -9,9 +9,7 @@ import {
   Send,
   X,
 } from "lucide-react";
-import { Badge, Button, Input, Modal, toast,
-  useConfirm,
-} from "@/components/ui";
+import { Badge, Button, Modal, toast, useConfirm } from "@/components/ui";
 import {
   approveAndPostDistribution,
   cancelDistribution,
@@ -56,9 +54,6 @@ export function DistributionPreviewModal({
 }: DistributionPreviewModalProps) {
   const { confirm: askConfirm, ask: askText, dialog: confirmDialog } = useConfirm(); // AE-268
   const [submitting, setSubmitting] = useState(false);
-  /* Sesi AE-80 — reverse modal state. */
-  const [showReverseDialog, setShowReverseDialog] = useState(false);
-  const [reverseReason, setReverseReason] = useState("");
 
   if (!dist) return null;
   const periodLabel = `${MONTH_LABELS_ID[dist.periodMonth - 1]} ${dist.periodYear}`;
@@ -95,27 +90,34 @@ export function DistributionPreviewModal({
       toast.error(res.error.message);
       return;
     }
-    toast.success(`Distribusi ${periodLabel} berhasil di-post`);
+    toast.success(`Bagi hasil ${periodLabel} disetujui dan tercatat`);
     onChanged();
     onClose();
   }
 
-  async function handleReverseSubmit() {
+  /* Sesi AE-268 — was a hand-rolled nested overlay; now the shared ask(). */
+  async function handleReverse() {
     if (submitting || !dist) return;
-    if (reverseReason.trim().length < 5) {
-      toast.error("Alasan reverse minimal 5 karakter");
-      return;
-    }
+    const reason = await askText({
+      title: `Tarik kembali bagi hasil ${periodLabel}?`,
+      message:
+        "Saldo bagi hasil setiap investor dan pengelola dikurangi lagi sebesar jatah bulan ini, dan pembukuannya dibalik otomatis.",
+      note: "Ditolak kalau ada penerima yang sudah mencairkan saldonya sehingga saldonya tidak cukup.",
+      inputLabel: "Alasan",
+      placeholder: "Misal: laba bersih salah hitung",
+      minLength: 5,
+      confirmLabel: "Tarik kembali",
+      tone: "danger",
+    });
+    if (!reason) return;
     setSubmitting(true);
-    const res = await reverseDistribution(dist.id, reverseReason.trim());
+    const res = await reverseDistribution(dist.id, reason.trim());
     setSubmitting(false);
     if (!isOk(res)) {
       toast.error(res.error.message);
       return;
     }
-    toast.success(`Distribusi ${periodLabel} di-reverse`);
-    setShowReverseDialog(false);
-    setReverseReason("");
+    toast.success(`Bagi hasil ${periodLabel} ditarik kembali`);
     onChanged();
     onClose();
   }
@@ -140,7 +142,7 @@ export function DistributionPreviewModal({
     }
     const s = res.data;
     toast.success(
-      `Statement: ${s.sent} terkirim, ${s.failed} gagal, ${s.skippedNoEmail} tanpa email, ${s.logged} logged`,
+      `Laporan email: ${s.sent} terkirim, ${s.failed} gagal, ${s.skippedNoEmail} tanpa alamat email`,
     );
   }
 
@@ -162,7 +164,7 @@ export function DistributionPreviewModal({
       toast.error(res.error.message);
       return;
     }
-    toast.success("Distribusi di-cancel");
+    toast.success("Draf bagi hasil dibatalkan");
     onChanged();
     onClose();
   }
@@ -178,8 +180,8 @@ export function DistributionPreviewModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={`Distribusi Dividen — ${periodLabel}`}
-      description={`Status: ${dist.status.toUpperCase()} · Net Profit: ${formatRupiah(dist.netProfitSnapshot)}`}
+      title={`Bagi Hasil ${periodLabel}`}
+      description={`Laba bersih ${formatRupiah(dist.netProfitSnapshot)}`}
       size="xl"
       footer={
         <>
@@ -193,10 +195,10 @@ export function DistributionPreviewModal({
                 onClick={handleCancel}
                 disabled={submitting}
               >
-                <X className="mr-1.5 size-4" /> Cancel
+                <X className="mr-1.5 size-4" /> Batalkan Draf
               </Button>
               <Button onClick={handleApprove} loading={submitting}>
-                <CheckCircle2 className="mr-1.5 size-4" /> Approve & Post
+                <CheckCircle2 className="mr-1.5 size-4" /> Setujui &amp; Catat
               </Button>
             </>
           ) : null}
@@ -207,16 +209,16 @@ export function DistributionPreviewModal({
                 onClick={handleResendAll}
                 disabled={submitting}
               >
-                <Send className="mr-1.5 size-4" /> Kirim Ulang Statement
+                <Send className="mr-1.5 size-4" /> Kirim Ulang Laporan
               </Button>
               {canReverse ? (
                 <Button
                   variant="outline"
-                  onClick={() => setShowReverseDialog(true)}
+                  onClick={() => void handleReverse()}
                   disabled={submitting}
-                  className="text-danger-600 hover:bg-danger-50"
+                  className="text-danger-600 hover:bg-danger-100"
                 >
-                  <RotateCcw className="mr-1.5 size-4" /> Reverse
+                  <RotateCcw className="mr-1.5 size-4" /> Tarik Kembali
                 </Button>
               ) : null}
             </>
@@ -239,19 +241,17 @@ export function DistributionPreviewModal({
                     : "info"
           }
         >
-          {dist.status.toUpperCase()}
+          {STATUS_LABEL[dist.status] ?? dist.status}
         </Badge>
-        <Badge variant={isV2 ? "info" : "neutral"}>
-          MODEL {(dist.calculationModel ?? "v1").toUpperCase()}
-        </Badge>
+        {!isV2 ? <Badge variant="neutral">Cara hitung lama</Badge> : null}
         {isV2 && dist.payoutRatioPct ? (
           <Badge variant="neutral">
-            Payout {Number(dist.payoutRatioPct).toFixed(2)}%
+            Dibagikan {Number(dist.payoutRatioPct).toFixed(2)}% dari dasar bagi hasil
           </Badge>
         ) : null}
         {isReversed && dist.reversedAt ? (
           <span className="text-[11px] text-neutral-600">
-            Reversed {new Date(dist.reversedAt).toLocaleDateString("id-ID")}
+            Ditarik kembali {new Date(dist.reversedAt).toLocaleDateString("id-ID")}
             {dist.reversalReason ? ` — ${dist.reversalReason}` : ""}
           </span>
         ) : null}
@@ -261,17 +261,17 @@ export function DistributionPreviewModal({
       {isV2 ? (
         <div className="mb-4 rounded-lg border border-mahakan-green-200 bg-mahakan-green-50/40 p-3">
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-mahakan-green-900">
-            Breakdown Waterfall V2
+            Rincian Perhitungan
           </p>
           <div className="space-y-1 text-xs">
-            <WaterfallRow label="Net Profit" value={dist.netProfitSnapshot} bold />
+            <WaterfallRow label="Laba Bersih" value={dist.netProfitSnapshot} bold />
             <WaterfallRow
-              label={`− Loss Bricket (${dist.lossRateSnapshot ?? dist.lossPct}%)`}
+              label={`− Cadangan rugi (${dist.lossRateSnapshot ?? dist.lossPct}%)`}
               value={-dist.lossAmount}
               tone="muted"
             />
             <WaterfallRow
-              label={`− Capex (${dist.capexRateSnapshot ?? dist.capexPct}%)`}
+              label={`− Dana peralatan (${dist.capexRateSnapshot ?? dist.capexPct}%)`}
               value={-dist.capexAmount}
               tone="muted"
             />
@@ -285,30 +285,30 @@ export function DistributionPreviewModal({
               divider
             />
             <WaterfallRow
-              label={`× Payout Ratio (${dist.payoutRatioPct ?? "10"}%)`}
+              label={`× Porsi dibagikan (${dist.payoutRatioPct ?? "10"}%)`}
               value={0}
               tone="muted"
               valueOverride="—"
             />
             <WaterfallRow
-              label="= Bagi Hasil (yang dibagi)"
+              label="= Bagi Hasil"
               value={dist.bagiHasilAmount}
               tone="primary"
               bold
             />
             <WaterfallRow
-              label="↳ Retained (sisa otomatis)"
+              label="↳ Sisa disimpan usaha"
               value={dist.retainedAmount}
               tone="muted"
             />
             <div className="pl-4 pt-1">
               <WaterfallRow
-                label={`├ Investor Pool (${dist.investorPoolPct}%)`}
+                label={`├ Bagian investor (${dist.investorPoolPct}%)`}
                 value={dist.investorPoolAmount}
                 tone="info"
               />
               <WaterfallRow
-                label={`└ Pengelola Pool (${dist.pengelolaPoolPct}%)`}
+                label={`└ Bagian pengelola (${dist.pengelolaPoolPct}%)`}
                 value={dist.pengelolaPoolAmount}
                 tone="info"
               />
@@ -324,12 +324,13 @@ export function DistributionPreviewModal({
             const drift = sum - dist.netProfitSnapshot;
             return drift === 0 ? (
               <p className="mt-2 rounded border border-success-300 bg-success-50 px-2 py-1 text-[11px] font-medium text-success-700">
-                ✓ Total alokasi sesuai Net Profit (no drift)
+                Total pembagian cocok dengan laba bersih
               </p>
             ) : (
-              <p className="mt-2 rounded border border-danger-300 bg-danger-50 px-2 py-1 text-[11px] font-medium text-danger-700">
-                ⚠ Drift Rp {Math.abs(drift).toLocaleString("id-ID")} —
-                cek compute logic
+              <p className="mt-2 rounded border border-danger-500/40 bg-danger-100 px-2 py-1 text-[11px] font-medium text-danger-600">
+                Ada selisih Rp {Math.abs(drift).toLocaleString("id-ID")} antara
+                total pembagian dan laba bersih — jangan disetujui dulu, kabari
+                admin
               </p>
             );
           })()}
@@ -338,32 +339,32 @@ export function DistributionPreviewModal({
 
       {/* Summary cards */}
       <div className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <SummaryCard label="Net Profit" value={dist.netProfitSnapshot} />
+        <SummaryCard label="Laba Bersih" value={dist.netProfitSnapshot} />
         <SummaryCard label="Bagi Hasil" value={dist.bagiHasilAmount} tone="primary" />
-        <SummaryCard label="Loss & Bricket" value={dist.lossAmount} />
-        <SummaryCard label="Capex" value={dist.capexAmount} />
-        <SummaryCard label="Retained" value={dist.retainedAmount} />
+        <SummaryCard label="Cadangan Rugi" value={dist.lossAmount} />
+        <SummaryCard label="Dana Peralatan" value={dist.capexAmount} />
+        <SummaryCard label="Disimpan Usaha" value={dist.retainedAmount} />
         <SummaryCard
-          label={`Investor Pool (${dist.investorPoolPct}%)`}
+          label={`Bagian Investor (${dist.investorPoolPct}%)`}
           value={dist.investorPoolAmount}
           tone="info"
         />
         <SummaryCard
-          label={`Pengelola Pool (${dist.pengelolaPoolPct}%)`}
+          label={`Bagian Pengelola (${dist.pengelolaPoolPct}%)`}
           value={dist.pengelolaPoolAmount}
           tone="info"
         />
-        <SummaryCard label="Total Lines" value={dist.totalLinesAmount} />
+        <SummaryCard label="Total ke Penerima" value={dist.totalLinesAmount} />
       </div>
 
       {dist.bagiHasilAmount === 0 ? (
         <div className="mb-4 flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
           <div>
-            <p className="font-semibold">Tidak ada Bagi Hasil</p>
+            <p className="font-semibold">Tidak ada yang dibagikan</p>
             <p>
-              Net Profit ≤ 0 untuk period ini (loss month). Approve action akan
-              ditolak.
+              Laba bersih bulan ini nol atau rugi, jadi draf ini tidak bisa
+              disetujui.
             </p>
           </div>
         </div>
@@ -389,53 +390,6 @@ export function DistributionPreviewModal({
         </section>
       ) : null}
 
-      {/* Sesi AE-80 — Reverse confirm dialog (nested modal). */}
-      {showReverseDialog ? (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md rounded-lg border border-neutral-200 bg-white p-4 shadow-lg">
-            <h3 className="text-base font-bold text-danger-700">
-              Reverse Distribusi {periodLabel}?
-            </h3>
-            <p className="mt-2 text-xs text-neutral-700">
-              Jurnal pembalik akan di-post:{" "}
-              <strong>Dr 2160 Hutang Dividen / Cr 3201 Prive Owner</strong>.
-              Saldo dividen investor + pengelola akan dikurangi sesuai
-              alokasi awal.
-            </p>
-            <p className="mt-2 rounded border border-warning-300 bg-warning-50 px-2 py-1 text-[11px] text-warning-700">
-              ⚠ Tidak bisa di-reverse kalau investor sudah tarik saldo —
-              CHECK constraint dividend_balance ≥ 0 akan menolak.
-            </p>
-            <Input
-              label="Alasan reverse (wajib, min 5 char)"
-              value={reverseReason}
-              onChange={(e) => setReverseReason(e.target.value)}
-              placeholder="mis. salah hitung net profit"
-              maxLength={500}
-              className="mt-3"
-            />
-            <div className="mt-3 flex justify-end gap-2">
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setShowReverseDialog(false);
-                  setReverseReason("");
-                }}
-                disabled={submitting}
-              >
-                Batal
-              </Button>
-              <Button
-                onClick={handleReverseSubmit}
-                loading={submitting}
-                className="bg-danger-600 hover:bg-danger-700"
-              >
-                Reverse Distribusi
-              </Button>
-            </div>
-          </div>
-        </div>
-      ) : null}
     </Modal>
     </>
   );
@@ -524,6 +478,14 @@ interface DistLineProps {
   amountRupiah: number;
 }
 
+const STATUS_LABEL: Record<string, string> = {
+  draft: "Draf",
+  approved: "Disetujui",
+  posted: "Tercatat",
+  cancelled: "Dibatalkan",
+  reversed: "Ditarik kembali",
+};
+
 const LINES_COLS = "grid-cols-[minmax(140px,2fr)_100px_80px_120px]";
 
 const DistLineRow = memo(function DistLineRow({ l }: { l: DistLineProps }) {
@@ -586,10 +548,10 @@ function LinesTable({ lines }: { lines: DistLineProps[] }) {
           Modal
         </div>
         <div role="columnheader" className="px-2 py-1.5 text-right">
-          Share %
+          % Saham
         </div>
         <div role="columnheader" className="px-2 py-1.5 text-right">
-          Dividen
+          Bagi Hasil
         </div>
       </div>
       {/* Virtualized body */}

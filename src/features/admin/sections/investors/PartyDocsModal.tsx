@@ -378,7 +378,7 @@ export function PartyDocsModal({ open, partyType, party, onClose, onChanged }: P
                               size="sm"
                               variant="ghost"
                               onClick={() => setConfirmDeleteId(d.id)}
-                              className="text-danger-600 hover:bg-danger-50"
+                              className="text-danger-600 hover:bg-danger-100"
                               aria-label={`Hapus ${d.title}`}
                               title="Hapus"
                             >

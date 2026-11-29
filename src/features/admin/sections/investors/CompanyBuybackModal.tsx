@@ -214,8 +214,8 @@ export function CompanyBuybackModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Company Buyback Saham"
-      description="Outlet beli kembali share dari investor. Kas keluar, share jadi treasury (company hold)."
+      title="Beli Kembali Saham Investor"
+      description="Usaha membeli kembali saham dari investor. Uangnya keluar dari rekening usaha, sahamnya jadi milik usaha."
       size="lg"
       footer={
         <>
@@ -229,7 +229,7 @@ export function CompanyBuybackModal({
              * duluan tanpa lampiran (pola sesi AE-206). */
             disabled={!validation.ok || uploadingReceipt}
           >
-            Buyback {formatRupiah(parsedAmount)}
+            Beli Kembali {formatRupiah(parsedAmount)}
           </Button>
         </>
       }
@@ -289,7 +289,7 @@ export function CompanyBuybackModal({
             </div>
 
             <Select
-              label="Bank Sumber Kas"
+              label="Dibayar dari rekening"
               placeholder="— Pilih bank —"
               options={bankList
                 .filter((b) => b.isActive)
@@ -305,12 +305,12 @@ export function CompanyBuybackModal({
                 ini atau sebelumnya, dan salah ketik tahun akan memposting
                 jurnal ke periode yang belum ada. */}
             <DatePicker
-              label="Tanggal Buyback"
+              label="Tanggal Pembelian"
               value={occurredAt}
               onChange={(v) => setOccurredAt(v ?? todayJakarta())}
               clearable={false}
               maxDate={todayJakarta()}
-              hint="Tanggal uangnya benar-benar keluar — ini yang dipakai jurnalnya."
+              hint="Tanggal uangnya benar-benar keluar — tanggal ini yang dipakai di pembukuan."
             />
 
             <Input
@@ -358,8 +358,8 @@ export function CompanyBuybackModal({
                     onClick={() => setReceiptUrl(null)}
                     disabled={submitting || uploadingReceipt}
                     className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-neutral-500 hover:bg-danger-100 hover:text-danger-500"
-                    aria-label="Lepas bukti dari buyback ini (file tetap ada di Drive)"
-                    title="Lepas bukti dari buyback ini (file tetap ada di Drive)"
+                    aria-label="Lepas bukti dari pembelian ini (file tetap ada di Drive)"
+                    title="Lepas bukti dari pembelian ini (file tetap ada di Drive)"
                   >
                     <X className="size-4" />
                   </button>
@@ -407,7 +407,7 @@ export function CompanyBuybackModal({
             {validation.ok ? (
               <div className="rounded-md border border-mahakan-green-200 bg-mahakan-green-50/40 p-3 text-xs">
                 <p className="mb-2 font-semibold text-mahakan-green-900">
-                  Preview Setelah Buyback:
+                  Setelah pembelian:
                 </p>
                 <div className="flex justify-between">
                   <span>{fromInvestor?.fullName}</span>
@@ -419,15 +419,16 @@ export function CompanyBuybackModal({
                   </span>
                 </div>
                 <div className="mt-1 flex justify-between text-neutral-700">
-                  <span>Company hold (treasury)</span>
+                  <span>Milik usaha</span>
                   <span className="font-mono font-semibold">
                     +{delta.toFixed(4)}%
                   </span>
                 </div>
-                <div className="mt-2 border-t border-mahakan-green-200 pt-2 text-[11px] font-mono">
-                  <p>Dr 3401 Treasury Stock .... {formatRupiah(parsedAmount)}</p>
-                  <p>&nbsp;&nbsp;Cr Bank ........... {formatRupiah(parsedAmount)}</p>
-                </div>
+                <p className="mt-2 border-t border-mahakan-green-200 pt-2 text-[11px] text-neutral-700">
+                  Di pembukuan: uang keluar dari rekening yang dipilih{" "}
+                  {formatRupiah(parsedAmount)}, dicatat sebagai saham yang
+                  dibeli kembali usaha.
+                </p>
               </div>
             ) : null}
 

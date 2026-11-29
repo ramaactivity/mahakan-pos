@@ -216,8 +216,8 @@ export function BalancesTab({ canManage }: BalancesTabProps) {
               <Skeleton className="h-10 w-full" />
             </div>
           ) : investorsQuery.isError ? (
-            <Card className="m-4 border-danger-300 bg-danger-50/40 p-3">
-              <p className="text-sm text-danger-700">
+            <Card className="m-4 border-danger-500/40 bg-danger-100/40 p-3">
+              <p className="text-sm text-danger-600">
                 Gagal memuat data investor:{" "}
                 {investorsQuery.error instanceof Error
                   ? investorsQuery.error.message
@@ -338,7 +338,7 @@ export function BalancesTab({ canManage }: BalancesTabProps) {
               <Skeleton className="h-8 w-full" />
             </div>
           ) : withdrawalsQuery.isError ? (
-            <Card className="m-4 border-danger-300 bg-danger-50/40 p-3 text-sm text-danger-700">
+            <Card className="m-4 border-danger-500/40 bg-danger-100/40 p-3 text-sm text-danger-600">
               Riwayat pencairan gagal dimuat:{" "}
               {withdrawalsQuery.error instanceof Error
                 ? withdrawalsQuery.error.message
@@ -407,7 +407,7 @@ export function BalancesTab({ canManage }: BalancesTabProps) {
                               size="sm"
                               variant="ghost"
                               onClick={() => setReverseTarget(w)}
-                              className="text-danger-600 hover:bg-danger-50"
+                              className="text-danger-600 hover:bg-danger-100"
                               title="Batalkan pencairan"
                             >
                               <RotateCcw className="size-3" aria-hidden />

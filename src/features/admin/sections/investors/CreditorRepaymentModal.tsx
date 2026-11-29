@@ -316,7 +316,7 @@ export function CreditorRepaymentModal({
               <span>Sisa setelah bayar</span>
               <span className="font-mono font-semibold">
                 {formatRupiah(newOutstanding)}{" "}
-                {newOutstanding === 0 ? "(Lunas ✓)" : ""}
+                {newOutstanding === 0 ? "(lunas)" : ""}
               </span>
             </div>
           ) : null}
@@ -382,7 +382,7 @@ export function CreditorRepaymentModal({
             </div>
           ) : (
             <Select
-              label="Bank Sumber"
+              label="Dibayar dari rekening"
               placeholder="— Pilih bank —"
               options={bankList
                 .filter((b) => b.isActive)
@@ -508,21 +508,21 @@ export function CreditorRepaymentModal({
         </div>
 
         {validation.ok && total > 0 ? (
-          <div className="rounded-md border border-neutral-200 bg-neutral-50 p-2 text-[11px] font-mono text-neutral-700">
-            <p className="mb-1 font-semibold not-italic">Preview Jurnal:</p>
-            {parsedPrincipal > 0 ? (
-              <p>Dr 2150 Hutang Kreditur ........ {formatRupiah(parsedPrincipal)}</p>
-            ) : null}
-            {parsedInterest > 0 ? (
-              <p>Dr 6701 Beban Bunga Kreditur ... {formatRupiah(parsedInterest)}</p>
-            ) : null}
-            <p>
-              &nbsp;&nbsp;Cr{" "}
-              {byPengelola
-                ? "3101 Modal Owner (pengelola)"
-                : "Bank (resolved) ..........."}{" "}
-              {formatRupiah(total)}
-            </p>
+          <div className="rounded-md border border-neutral-200 bg-neutral-50 p-2 text-[11px] text-neutral-700">
+            <p className="mb-1 font-semibold">Yang tercatat di pembukuan:</p>
+            <ul className="list-disc space-y-0.5 pl-4">
+              {parsedPrincipal > 0 ? (
+                <li>Hutang ke kreditur berkurang {formatRupiah(parsedPrincipal)}</li>
+              ) : null}
+              {parsedInterest > 0 ? (
+                <li>Biaya bunga {formatRupiah(parsedInterest)}</li>
+              ) : null}
+              <li>
+                {byPengelola
+                  ? `Dibayar pengelola dari uang pribadi: modalnya naik ${formatRupiah(total)}`
+                  : `Uang keluar dari rekening yang dipilih ${formatRupiah(total)}`}
+              </li>
+            </ul>
           </div>
         ) : null}
 

@@ -206,7 +206,7 @@ export function ShareTransactionsTab({ canManage }: ShareTransactionsTabProps) {
               <Skeleton className="h-8 w-full" />
             </div>
           ) : investorsQuery.isError ? (
-            <Card className="m-4 border-danger-300 bg-danger-50/40 p-3 text-sm text-danger-700">
+            <Card className="m-4 border-danger-500/40 bg-danger-100/40 p-3 text-sm text-danger-600">
               Data investor gagal dimuat:{" "}
               {investorsQuery.error instanceof Error
                 ? investorsQuery.error.message
@@ -284,7 +284,7 @@ export function ShareTransactionsTab({ canManage }: ShareTransactionsTabProps) {
               <Skeleton className="h-8 w-full" />
             </div>
           ) : txQuery.isError ? (
-            <Card className="m-4 border-danger-300 bg-danger-50/40 p-3 text-sm text-danger-700">
+            <Card className="m-4 border-danger-500/40 bg-danger-100/40 p-3 text-sm text-danger-600">
               Riwayat mutasi saham gagal dimuat:{" "}
               {txQuery.error instanceof Error
                 ? txQuery.error.message
@@ -365,7 +365,7 @@ export function ShareTransactionsTab({ canManage }: ShareTransactionsTabProps) {
                               size="sm"
                               variant="outline"
                               onClick={() => setReverseTarget(t)}
-                              className="text-danger-600 hover:bg-danger-50"
+                              className="text-danger-600 hover:bg-danger-100"
                               title="Kembalikan saham ke posisi semula"
                             >
                               <RotateCcw className="size-3" />

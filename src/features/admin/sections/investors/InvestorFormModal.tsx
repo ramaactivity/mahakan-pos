@@ -44,7 +44,7 @@ interface InvestorFormModalProps {
 const STATUS_OPTIONS: SelectOption[] = [
   { value: "active", label: "Aktif" },
   { value: "inactive", label: "Tidak aktif" },
-  { value: "exited", label: "Keluar (Exit)" },
+  { value: "exited", label: "Keluar" },
 ];
 
 export function InvestorFormModal({
@@ -195,6 +195,11 @@ export function InvestorFormModal({
       size="lg"
       footer={
         <>
+          {err ? (
+            <p role="alert" className="mr-auto max-w-md text-sm font-medium text-danger-600">
+              {err}
+            </p>
+          ) : null}
           <Button variant="ghost" onClick={onClose} disabled={submitting}>
             Batal
           </Button>
@@ -206,7 +211,7 @@ export function InvestorFormModal({
     >
       <div className="grid gap-3 md:grid-cols-2">
         <Input
-          label="Nama Lengkap *"
+          label="Nama Lengkap"
           value={fullName}
           onChange={(e) => setFullName(e.target.value.slice(0, 120))}
           disabled={submitting}
@@ -241,7 +246,7 @@ export function InvestorFormModal({
           value={email}
           onChange={(e) => setEmail(e.target.value.slice(0, 120))}
           disabled={submitting}
-          hint="Untuk auto-kirim statement dividen bulanan"
+          hint="Laporan bagi hasil bulanan dikirim ke email ini"
         />
         <Input
           label="No. HP"
@@ -339,14 +344,6 @@ export function InvestorFormModal({
         />
       </div>
 
-      {err ? (
-        <p
-          role="alert"
-          className="mt-3 rounded-md bg-danger-100/60 px-3 py-2 text-sm font-medium text-danger-500"
-        >
-          {err}
-        </p>
-      ) : null}
     </Modal>
   );
 }

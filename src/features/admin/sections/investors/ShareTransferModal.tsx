@@ -131,7 +131,7 @@ export function ShareTransferModal({
         message:
           inputMode === "nominal"
             ? "Nominal transfer harus > 0"
-            : "Delta share harus > 0",
+            : "Isi persen saham yang dipindah",
       };
     }
     if (delta > 100) return { ok: false, message: "Delta max 100% share" };
@@ -202,8 +202,8 @@ export function ShareTransferModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="P2P Share Transfer"
-      description="Pindah share antar investor. Tidak ada jurnal (transaksi internal antar pribadi)."
+      title="Pindah Saham antar Investor"
+      description="Saham berpindah dari satu investor ke investor lain. Uangnya urusan mereka berdua, jadi tidak dicatat di pembukuan usaha."
       size="2xl"
       footer={
         <>
@@ -334,7 +334,7 @@ export function ShareTransferModal({
                     title={
                       poolReady
                         ? undefined
-                        : "Total modal pool 0 — tidak bisa konversi nominal. Pakai persen."
+                        : "Total modal investor masih 0, jadi tidak bisa dihitung dari rupiah. Isi dalam persen."
                     }
                   >
                     Nominal (Rp)
@@ -365,15 +365,15 @@ export function ShareTransferModal({
                   />
                   {delta > 0 ? (
                     <p className="mt-1 text-[11px] text-neutral-600">
-                      Setara: <strong>{delta.toFixed(4)}%</strong> share{" "}
+                      Setara: <strong>{delta.toFixed(4)}%</strong> saham{" "}
                       <span className="text-neutral-500">
-                        (basis: total modal pool{" "}
+                        (dari total modal investor{" "}
                         {formatRupiah(totalModalPool)})
                       </span>
                     </p>
                   ) : (
                     <p className="mt-1 text-[11px] text-neutral-500">
-                      Total modal pool: {formatRupiah(totalModalPool)} ·{" "}
+                      Total modal investor: {formatRupiah(totalModalPool)} ·{" "}
                       Rp 1.000.000 ≈{" "}
                       {poolReady
                         ? (1_000_000 / valuePerPct).toFixed(4)
@@ -397,7 +397,7 @@ export function ShareTransferModal({
                     <p className="mt-1 text-[11px] text-neutral-600">
                       Setara: <strong>{formatRupiah(deltaValue)}</strong>{" "}
                       <span className="text-neutral-500">
-                        (basis: total modal pool{" "}
+                        (dari total modal investor{" "}
                         {formatRupiah(totalModalPool)})
                       </span>
                     </p>
@@ -409,7 +409,7 @@ export function ShareTransferModal({
             {validation.ok && delta > 0 ? (
               <div className="rounded-lg border border-mahakan-green-200 bg-mahakan-green-50/40 p-4 text-xs">
                 <p className="mb-3 text-sm font-semibold text-mahakan-green-900">
-                  Preview Setelah Transfer
+                  Setelah dipindah
                 </p>
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
@@ -419,7 +419,7 @@ export function ShareTransferModal({
                           Investor
                         </th>
                         <th className="pb-1 text-right font-medium">
-                          Share %
+                          % Saham
                         </th>
                         {poolReady ? (
                           <th className="pb-1 text-right font-medium">

@@ -101,7 +101,7 @@ export function WipeModuleButton({ isOwner }: WipeModuleButtonProps) {
         size="sm"
         variant="outline"
         onClick={() => setOpen(true)}
-        className="border-danger-300 text-danger-700 hover:bg-danger-50"
+        className="border-danger-500/40 text-danger-600 hover:bg-danger-100"
       >
         <Skull className="size-4" aria-hidden />
         Reset Modul
@@ -142,15 +142,15 @@ export function WipeModuleButton({ isOwner }: WipeModuleButtonProps) {
             </div>
           ) : snapshot ? (
             <>
-              <div className="rounded-md border border-danger-300 bg-danger-50 p-3">
-                <p className="flex items-start gap-2 font-semibold text-danger-800">
+              <div className="rounded-md border border-danger-500/40 bg-danger-100 p-3">
+                <p className="flex items-start gap-2 font-semibold text-danger-600">
                   <AlertTriangle className="mt-0.5 size-4 shrink-0" />
                   <span>
                     Akan dihapus {snapshot.totalRows.toLocaleString("id-ID")}{" "}
                     row dari outlet ini:
                   </span>
                 </p>
-                <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-danger-900">
+                <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-danger-600">
                   <CountRow label="Investor" n={snapshot.investors} />
                   <CountRow label="Pengelola" n={snapshot.pengelola} />
                   <CountRow label="Kreditur" n={snapshot.creditors} />
@@ -248,7 +248,7 @@ export function WipeModuleButton({ isOwner }: WipeModuleButtonProps) {
               </p>
             </>
           ) : (
-            <p className="text-danger-700">
+            <p className="text-danger-600">
               Gagal load snapshot. Refresh halaman dan coba lagi.
             </p>
           )}

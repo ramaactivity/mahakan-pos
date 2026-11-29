@@ -44,7 +44,11 @@ const emailSchema = z
 
 /* Sesi AE-63b — Investor base fields shared by create + update + import. */
 const investorBaseSchema = z.object({
-  fullName: z.string().trim().min(NAME_MIN).max(NAME_MAX),
+  fullName: z
+    .string()
+    .trim()
+    .min(NAME_MIN, `Nama minimal ${NAME_MIN} huruf`)
+    .max(NAME_MAX, `Nama maksimal ${NAME_MAX} huruf`),
   nickname: optionalText(60),
   nik: niksSchema,
   email: emailSchema,

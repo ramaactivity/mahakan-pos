@@ -144,11 +144,16 @@ export function PengelolaFormModal({
       description={
         editing
           ? `Update profil ${initial?.fullName}`
-          : "Pengelola adalah shareholder yang juga manage Mahakan. Mereka dapat dividen 65% pool (bukan gaji bulanan)."
+          : "Pengelola adalah pemilik yang juga menjalankan Mahakan. Mereka mendapat bagian pengelola dari bagi hasil, bukan gaji bulanan."
       }
       size="md"
       footer={
         <>
+          {err ? (
+            <p role="alert" className="mr-auto max-w-md text-sm font-medium text-danger-600">
+              {err}
+            </p>
+          ) : null}
           <Button variant="ghost" onClick={onClose} disabled={submitting}>
             Batal
           </Button>
@@ -160,7 +165,8 @@ export function PengelolaFormModal({
     >
       <div className="grid gap-3 md:grid-cols-2">
         <Input
-          label="Nama Lengkap *"
+          label="Nama Lengkap"
+          required
           value={fullName}
           onChange={(e) => setFullName(e.target.value.slice(0, 120))}
           disabled={submitting}
@@ -187,7 +193,7 @@ export function PengelolaFormModal({
           onChange={(e) => setEmail(e.target.value.slice(0, 120))}
           disabled={submitting}
           className="md:col-span-2"
-          hint="Untuk auto-kirim statement dividen"
+          hint="Laporan bagi hasil dikirim ke email ini"
         />
         <NumericInput
           label="Modal Disetor"
@@ -238,14 +244,6 @@ export function PengelolaFormModal({
         />
       </div>
 
-      {err ? (
-        <p
-          role="alert"
-          className="mt-3 rounded-md bg-danger-100/60 px-3 py-2 text-sm font-medium text-danger-500"
-        >
-          {err}
-        </p>
-      ) : null}
     </Modal>
   );
 }

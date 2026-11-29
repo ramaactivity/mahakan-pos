@@ -14,7 +14,11 @@ function optionalText(max: number) {
 }
 
 const pengelolaBaseSchema = z.object({
-  fullName: z.string().trim().min(NAME_MIN).max(NAME_MAX),
+  fullName: z
+    .string()
+    .trim()
+    .min(NAME_MIN, `Nama minimal ${NAME_MIN} huruf`)
+    .max(NAME_MAX, `Nama maksimal ${NAME_MAX} huruf`),
   nickname: optionalText(60),
   nik: z
     .string()

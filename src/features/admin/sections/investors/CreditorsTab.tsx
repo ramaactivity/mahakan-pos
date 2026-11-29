@@ -197,7 +197,7 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
                 {summaryQuery.isLoading ? (
                   <Skeleton className="h-7 w-32" />
                 ) : summaryQuery.isError ? (
-                  <span className="text-sm font-medium text-danger-700">Gagal dimuat</span>
+                  <span className="text-sm font-medium text-danger-600">Gagal dimuat</span>
                 ) : (
                   formatRupiah(summary?.totalOutstanding ?? 0)
                 )}
@@ -210,16 +210,16 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
         </Card>
         <Card className="p-4">
           <div className="flex items-start gap-3">
-            <Banknote className="size-5 text-danger-700 mt-0.5" />
+            <Banknote className="size-5 text-danger-600 mt-0.5" />
             <div>
               <p className="text-xs uppercase tracking-wide text-neutral-500">
                 Bunga Dibayar Tahun Ini
               </p>
-              <div className="text-xl font-bold text-danger-700 font-mono tabular-nums">
+              <div className="text-xl font-bold text-danger-600 font-mono tabular-nums">
                 {summaryQuery.isLoading ? (
                   <Skeleton className="h-7 w-32" />
                 ) : summaryQuery.isError ? (
-                  <span className="text-sm font-medium text-danger-700">Gagal dimuat</span>
+                  <span className="text-sm font-medium text-danger-600">Gagal dimuat</span>
                 ) : (
                   formatRupiah(summary?.interestYtd ?? 0)
                 )}
@@ -241,7 +241,7 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
                 {repaymentsQuery.isLoading ? (
                   <Skeleton className="h-7 w-12" />
                 ) : repaymentsQuery.isError ? (
-                  <span className="text-sm font-medium text-danger-700">Gagal dimuat</span>
+                  <span className="text-sm font-medium text-danger-600">Gagal dimuat</span>
                 ) : (
                   `${repayments.length} transaksi`
                 )}
@@ -317,7 +317,7 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
               <Skeleton className="h-12 w-full" />
             </div>
           ) : creditorsQuery.isError ? (
-            <Card className="m-4 border-danger-300 bg-danger-50/40 p-3 text-sm text-danger-700">
+            <Card className="m-4 border-danger-500/40 bg-danger-100/40 p-3 text-sm text-danger-600">
               Data kreditur gagal dimuat:{" "}
               {creditorsQuery.error instanceof Error
                 ? creditorsQuery.error.message
@@ -442,7 +442,7 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
                                   size="sm"
                                   variant="ghost"
                                   onClick={() => handleDelete(c)}
-                                  className="text-danger-600 hover:bg-danger-50"
+                                  className="text-danger-600 hover:bg-danger-100"
                                   title="Hapus"
                                 >
                                   <Trash2 className="size-3" />
@@ -475,7 +475,7 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
               <Skeleton className="h-8 w-full" />
             </div>
           ) : repaymentsQuery.isError ? (
-            <Card className="m-4 border-danger-300 bg-danger-50/40 p-3 text-sm text-danger-700">
+            <Card className="m-4 border-danger-500/40 bg-danger-100/40 p-3 text-sm text-danger-600">
               Riwayat cicilan gagal dimuat:{" "}
               {repaymentsQuery.error instanceof Error
                 ? repaymentsQuery.error.message
@@ -572,7 +572,7 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
                               size="sm"
                               variant="ghost"
                               onClick={() => setReverseTarget(r)}
-                              className="text-danger-600 hover:bg-danger-50"
+                              className="text-danger-600 hover:bg-danger-100"
                               title="Batalkan cicilan"
                             >
                               <RotateCcw className="size-3" />

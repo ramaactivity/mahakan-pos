@@ -219,7 +219,7 @@ export function CreditorImportWizard({ open, onClose, onImported }: Props) {
           {
             row: 0,
             reason:
-              'CSV harus punya kolom "Nama Lengkap" + "Pokok Awal" + "Tanggal Mulai"',
+              'File harus punya kolom "Nama Lengkap", "Pokok Awal", dan "Tanggal Mulai"',
           },
         ],
         delimiter,
@@ -275,7 +275,7 @@ export function CreditorImportWizard({ open, onClose, onImported }: Props) {
   async function handleConfirm() {
     if (submitting) return;
     if (parsed.parsedRows.length === 0) {
-      toast.error("Tidak ada baris valid");
+      toast.error("Tidak ada baris yang bisa diimpor");
       return;
     }
     setSubmitting(true);
@@ -379,7 +379,7 @@ export function CreditorImportWizard({ open, onClose, onImported }: Props) {
       "template-import-kreditur-mahakan.csv",
       rowsToCsv(headers, sample),
     );
-    toast.success("Template CSV ter-download");
+    toast.success("Contoh file terunduh");
   }
 
   const totalPokok = parsed.parsedRows.reduce(
@@ -395,8 +395,8 @@ export function CreditorImportWizard({ open, onClose, onImported }: Props) {
     <Modal
       open={open}
       onClose={handleClose}
-      title="Import Kreditur dari CSV"
-      description="Bulk import daftar hutang kreditur Mahakan."
+      title="Impor Kreditur dari File"
+      description="Masukkan banyak kreditur sekaligus dari file CSV."
       size="xl"
       footer={
         step === "result" ? (
@@ -412,7 +412,7 @@ export function CreditorImportWizard({ open, onClose, onImported }: Props) {
                 loading={submitting}
                 disabled={parsed.parsedRows.length === 0}
               >
-                Import {parsed.parsedRows.length} Kreditur
+                Impor {parsed.parsedRows.length} Kreditur
               </Button>
             ) : null}
           </>
@@ -428,10 +428,10 @@ export function CreditorImportWizard({ open, onClose, onImported }: Props) {
               </div>
               <div className="flex-1">
                 <h4 className="text-sm font-semibold text-mahakan-green-900">
-                  Belum punya CSV?
+                  Belum punya filenya?
                 </h4>
                 <p className="mt-0.5 text-xs text-neutral-700">
-                  Download template dengan kolom yang sudah benar.
+                  Unduh contoh file dengan kolom yang sudah benar.
                 </p>
               </div>
               <Button
@@ -439,7 +439,7 @@ export function CreditorImportWizard({ open, onClose, onImported }: Props) {
                 size="sm"
                 onClick={handleDownloadTemplate}
               >
-                <Download className="mr-1.5 size-4" /> Template
+                <Download className="mr-1.5 size-4" /> Unduh Contoh
               </Button>
             </div>
           </div>
@@ -447,13 +447,13 @@ export function CreditorImportWizard({ open, onClose, onImported }: Props) {
           <div className="rounded-lg border-2 border-dashed border-neutral-300 bg-neutral-50 p-6 text-center">
             <Upload className="mx-auto size-8 text-neutral-400" />
             <p className="mt-2 text-sm font-medium text-neutral-700">
-              Pilih file CSV (max 500 baris)
+              Pilih file CSV (maksimal 500 baris)
             </p>
             <p className="mt-1 text-xs text-neutral-500">
               <b>Wajib:</b> Nama Lengkap, Pokok Awal, Tanggal Mulai.{" "}
-              <b>Optional:</b> Sisa Hutang, Bunga (%), Period Bunga
-              (monthly/yearly/flat), Jatuh Tempo, Status
-              (active/settled/defaulted), NIK, Email, Bank info.
+              <b>Boleh ada:</b> Sisa Hutang, Bunga (%), Periode Bunga
+              (monthly / yearly / flat), Jatuh Tempo, Status (active / settled
+              / defaulted), NIK, Email, data rekening.
             </p>
             <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-full border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-800 transition-colors hover:border-mahakan-green-700 focus-within:ring-2 focus-within:ring-mahakan-green-500/40">
               <Upload className="size-4" aria-hidden /> Pilih file
@@ -471,17 +471,17 @@ export function CreditorImportWizard({ open, onClose, onImported }: Props) {
 
           <div className="grid gap-2 sm:grid-cols-2">
             <div className="rounded-md border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900">
-              <p className="mb-1 font-semibold">💡 Dedup key</p>
+              <p className="mb-1 font-semibold">Kapan dianggap sama</p>
               <p>
-                Nama + Tanggal Mulai. Owner boleh punya 2 pinjaman dari orang
-                sama dengan start date beda — treated sebagai kontrak berbeda.
+                Kalau nama dan tanggal mulai sama. Dua pinjaman dari orang yang
+                sama dengan tanggal mulai berbeda dicatat sebagai dua pinjaman.
               </p>
             </div>
             <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-              <p className="mb-1 font-semibold">⚠️ Sisa Hutang</p>
+              <p className="mb-1 font-semibold">Sisa Hutang</p>
               <p>
-                Kalau kosong, default = pokok awal. Untuk seed historical owner
-                bisa input outstanding &lt; pokok kalau sudah sebagian dicicil.
+                Kalau kosong, dianggap sama dengan pokok awal. Untuk pinjaman
+                lama yang sudah dicicil sebagian, isi sisanya saja.
               </p>
             </div>
           </div>
@@ -501,7 +501,7 @@ export function CreditorImportWizard({ open, onClose, onImported }: Props) {
               Total pokok: {formatRupiah(totalPokok)}
             </span>
             <span className="rounded-full bg-warning-100 px-3 py-1 text-warning-900">
-              Total outstanding: {formatRupiah(totalOutstanding)}
+              Total sisa hutang: {formatRupiah(totalOutstanding)}
             </span>
             <span className="rounded-full bg-blue-100 px-3 py-1 text-blue-900">
               Pemisah:{" "}
@@ -516,20 +516,19 @@ export function CreditorImportWizard({ open, onClose, onImported }: Props) {
           {parsed.bungaAutoScaled ? (
             <div className="rounded-md border border-blue-300 bg-blue-50 p-3 text-xs text-blue-900">
               <p className="font-semibold">
-                ℹ️ Bunga % auto-konversi dari format desimal Excel
+                Persen bunga dikonversi otomatis
               </p>
               <p className="mt-0.5">
-                Kolom Bunga % terdeteksi pakai format Excel &ldquo;Percent&rdquo; (underlying
-                value 0–1, mis. <code>0,18</code> ditampilkan <code>18%</code>).
-                Sistem otomatis mengalikan 100. Cek nilai bunga di tabel — kalau
-                sudah benar, lanjut import.
+                Kolom bunga di file tersimpan sebagai pecahan (mis. 0,18 untuk
+                18%), jadi sistem mengalikan 100. Cek angka bunga di tabel —
+                kalau sudah benar, lanjutkan impor.
               </p>
             </div>
           ) : null}
 
           <fieldset className="rounded-lg border border-neutral-200 bg-neutral-50 p-3">
             <legend className="px-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-600">
-              Mode Import
+              Cara impor
             </legend>
             <div className="grid gap-2 sm:grid-cols-2">
               <label
@@ -560,10 +559,10 @@ export function CreditorImportWizard({ open, onClose, onImported }: Props) {
                 </span>
                 <span>
                   <span className="block font-semibold text-neutral-900">
-                    Tambah Saja
+                    Tambah yang baru saja
                   </span>
                   <span className="mt-0.5 block text-[11px] text-neutral-600">
-                    Skip kalau (nama + tanggal mulai) sudah ada.
+                    Dilewati kalau nama dan tanggal mulai sudah terdaftar.
                   </span>
                 </span>
               </label>
@@ -671,7 +670,7 @@ export function CreditorImportWizard({ open, onClose, onImported }: Props) {
             <div className="rounded-md bg-emerald-50 p-4 text-center">
               <CheckCircle2 className="mx-auto size-10 text-emerald-600" />
               <p className="mt-2 text-base font-semibold text-emerald-900">
-                Import selesai
+                Impor selesai
               </p>
               <p className="text-xs text-emerald-800">
                 {result.inserted} baru
