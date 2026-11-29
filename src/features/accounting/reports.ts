@@ -784,6 +784,11 @@ export function buildValidationReport(args: {
     /** Sesi AE-209b — 1155 Piutang Kasbon Karyawan. Opsional supaya
      *  pemanggil lama (dan tesnya) tetap sah. */
     piutangKasbon?: number;
+    /** Sesi AE-268 — liabilities that a module subledger mirrors (credit
+     *  balance, positive = owed). Optional for older callers/tests. */
+    hutangKreditur?: number;      // 2150
+    hutangDividen?: number;       // 2160
+    hutangInternal?: number;      // 2170
   };
   source: {
     cashOnHand: number;           // dari getCashOnHand
@@ -794,6 +799,12 @@ export function buildValidationReport(args: {
     /** Sesi AE-209b — sum sisa kasbon BELUM LUNAS yang ber-jurnal
      *  (amount − repaid_amount, status pending, journal_entry_id NOT NULL). */
     kasbonOutstanding?: number;
+    /** Sesi AE-268 — Σ creditors.principal_outstanding (aktif). */
+    krediturOutstanding?: number;
+    /** Sesi AE-268 — Σ dividend_balance investor + pengelola. */
+    saldoBagiHasil?: number;
+    /** Sesi AE-268 — Σ internal_debt_parties.total_outstanding. */
+    internalOutstanding?: number;
   };
 }): ValidationReport {
   const rows: ValidationRow[] = [];
@@ -902,6 +913,24 @@ export function buildValidationReport(args: {
             ? "Drift kecil — kemungkinan rounding."
             : undefined,
     });
+  }
+
+  /* Sesi AE-268 — the Modal & Dividen subledgers were never reconciled
+   * here, so GL-vs-module drift (e.g. a journal committed while the module
+   * update rolled back) stayed silent. Same "only when either side is
+   * non-zero" rule as the kasbon row. */
+  const subledgerRows: Array<[string, string, number | undefined, number | undefined, string]> = [
+    ["Hutang Kreditur", "2150", args.ledger.hutangKreditur, args.source.krediturOutstanding,
+      "Saldo 2150 beda dengan total sisa pokok kreditur. Cek cicilan/pembatalan yang jurnal atau sisa hutangnya tidak ikut berubah, dan selisih saldo awal sebelum batas buku."],
+    ["Saldo Bagi Hasil (belum dicairkan)", "2160", args.ledger.hutangDividen, args.source.saldoBagiHasil,
+      "Saldo 2160 beda dengan total saldo bagi hasil investor + pengelola. Cek distribusi/pencairan yang dibatalkan atau dibayar lewat jurnal manual."],
+    ["Hutang Internal (Talangan)", "2170", args.ledger.hutangInternal, args.source.internalOutstanding,
+      "Saldo 2170 beda dengan total sisa talangan per orang. Cek talangan/cicilan yang tidak berjurnal, dan selisih saldo awal sebelum batas buku."],
+  ];
+  for (const [label, code, ledger, source, note] of subledgerRows) {
+    if (ledger === undefined || source === undefined || (ledger === 0 && source === 0)) continue;
+    const { diff, status } = classifyDrift(ledger, source);
+    rows.push({ label, accountCodes: [code], ledgerAmount: ledger, sourceAmount: source, diff, status, note: status === "ok" ? undefined : note });
   }
 
   /* Sesi AE-209b — Piutang Kasbon Karyawan. Saldo 1155 harus sama dengan

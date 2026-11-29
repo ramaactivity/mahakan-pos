@@ -17,6 +17,7 @@ import {
   Modal,
   Select,
   toast,
+  useConfirm,
 } from "@/components/ui";
 import {
   formatBankAccountDisplay,
@@ -58,6 +59,7 @@ export function CompanyBuybackModal({
   onClose,
   onSaved,
 }: CompanyBuybackModalProps) {
+  const { confirm: askConfirm, ask: askText, dialog: confirmDialog } = useConfirm(); // AE-268
   const [investors, setInvestors] = useState<InvestorWithStats[]>([]);
   const [bankList, setBankList] = useState<BankAccount[]>([]);
   const [loadingList, setLoadingList] = useState(true);
@@ -172,9 +174,17 @@ export function CompanyBuybackModal({
     if (submitting || !validation.ok || !fromId) return;
     const selectedBank = bankList.find((b) => b.id === bankAccountId);
     if (
-      !confirm(
-        `Company buyback?\n\n${fromInvestor?.fullName}: ${fromCurrent.toFixed(4)}% → ${fromAfter.toFixed(4)}%\nBayar: ${formatRupiah(parsedAmount)} via ${selectedBank ? formatBankAccountDisplay(selectedBank) : "-"}\n\nJurnal: Dr 3401 Treasury Stock / Cr Bank\nSisa ${delta.toFixed(4)}% jadi "company hold".`,
-      )
+      !(await askConfirm({
+        title: "Beli balik saham investor?",
+        rows: [
+          ["Investor", fromInvestor?.fullName ?? "-"],
+          ["Saham", `${(fromCurrent).toFixed(2).replace(".", ",")}% → ${(fromAfter).toFixed(2).replace(".", ",")}%`],
+          ["Dibayar", formatRupiah(parsedAmount)],
+          ["Dari rekening", selectedBank ? formatBankAccountDisplay(selectedBank) : "-"],
+        ],
+        note: `Saham ${(delta).toFixed(2).replace(".", ",")}% yang dibeli jadi milik perusahaan; bagiannya masuk ke pengelola saat bagi hasil.`,
+        confirmLabel: `Beli balik ${formatRupiah(parsedAmount)}`,
+      }))
     ) {
       return;
     }
@@ -198,6 +208,8 @@ export function CompanyBuybackModal({
   }
 
   return (
+    <>
+    {confirmDialog}
     <Modal
       open={open}
       onClose={onClose}
@@ -437,5 +449,6 @@ export function CompanyBuybackModal({
         )}
       </div>
     </Modal>
+    </>
   );
 }

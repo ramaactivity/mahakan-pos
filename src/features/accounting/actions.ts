@@ -3101,6 +3101,17 @@ export async function fetchValidationReport(
     );
   const sourceKasbon = Math.round(Number(kasbonRow?.total ?? 0));
 
+  /* Sesi AE-268 — Modal & Dividen subledgers (see buildValidationReport). */
+  const sub = (await db.execute(sql`
+    select
+      (select coalesce(sum(principal_outstanding), 0) from creditors where outlet_id = ${session.user.outletId} and deleted_at is null)::bigint as kreditur,
+      ((select coalesce(sum(dividend_balance), 0) from investors where outlet_id = ${session.user.outletId} and deleted_at is null)
+       + (select coalesce(sum(dividend_balance), 0) from pengelola where outlet_id = ${session.user.outletId} and deleted_at is null))::bigint as bagi_hasil,
+      (select coalesce(sum(total_outstanding), 0) from internal_debt_parties where outlet_id = ${session.user.outletId} and deleted_at is null)::bigint as internal
+  `)) as unknown as { rows: Array<{ kreditur: string; bagi_hasil: string; internal: string }> };
+  const creditOf = (code: string) =>
+    (byCode.get(code)?.creditTotal ?? 0) - (byCode.get(code)?.debitTotal ?? 0);
+
   return ok(
     buildValidationReport({
       asOfDate,
@@ -3111,6 +3122,9 @@ export async function fetchValidationReport(
         persediaanPendukung: ledgerPersediaanPendukung,
         hutangDagang: ledgerHutang,
         piutangKasbon: balanceOf("1155"),
+        hutangKreditur: creditOf("2150"),
+        hutangDividen: creditOf("2160"),
+        hutangInternal: creditOf("2170"),
       },
       source: {
         cashOnHand: sourceCashOnHandStrict,
@@ -3119,6 +3133,9 @@ export async function fetchValidationReport(
         persediaanPendukung: sourcePendukung,
         hutangDagangPending: sourceHutang,
         kasbonOutstanding: sourceKasbon,
+        krediturOutstanding: Number(sub.rows[0]?.kreditur ?? 0),
+        saldoBagiHasil: Number(sub.rows[0]?.bagi_hasil ?? 0),
+        internalOutstanding: Number(sub.rows[0]?.internal ?? 0),
       },
     }),
   );

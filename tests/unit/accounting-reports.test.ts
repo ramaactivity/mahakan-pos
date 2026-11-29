@@ -687,6 +687,22 @@ describe("buildValidationReport", () => {
     ...over,
   });
 
+  /* Sesi AE-268 — Modal & Dividen subledger rows. */
+  it("hutang kreditur/talangan drift muncul sebagai baris merah", () => {
+    const r = buildValidationReport({
+      asOfDate: ASOF,
+      ledger: baseLedger({ hutangKreditur: 19_600_000, hutangDividen: 0, hutangInternal: 41_308_356 }),
+      source: baseSource({ krediturOutstanding: 22_000_000, saldoBagiHasil: 0, internalOutstanding: 49_789_428 }),
+    });
+    const kreditur = r.rows.find((x) => x.accountCodes[0] === "2150");
+    const internal = r.rows.find((x) => x.accountCodes[0] === "2170");
+    expect(kreditur?.diff).toBe(-2_400_000);
+    expect(internal?.diff).toBe(-8_481_072);
+    expect(kreditur?.status).toBe("critical");
+    expect(r.rows.some((x) => x.accountCodes[0] === "2160")).toBe(false); // both zero → hidden
+    expect(r.allClean).toBe(false);
+  });
+
   it("all clean: ledger matches source exactly", () => {
     const r = buildValidationReport({
       asOfDate: ASOF,

@@ -8,6 +8,7 @@ import {
   Modal,
   Select,
   toast,
+  useConfirm,
 } from "@/components/ui";
 import {
   formatBankAccountDisplay,
@@ -53,6 +54,7 @@ export function WithdrawalModal({
   onClose,
   onSaved,
 }: WithdrawalModalProps) {
+  const { confirm: askConfirm, ask: askText, dialog: confirmDialog } = useConfirm(); // AE-268
   const [amount, setAmount] = useState("");
   const [bankAccountId, setBankAccountId] = useState<string>("");
   const [description, setDescription] = useState("");
@@ -112,9 +114,15 @@ export function WithdrawalModal({
     if (submitting || !validation.ok) return;
     const selectedBank = bankList.find((b) => b.id === bankAccountId);
     if (
-      !window.confirm(
-        `Yakin tarik Rp ${parsedAmount.toLocaleString("id-ID")} ke ${selectedBank ? formatBankAccountDisplay(selectedBank) : "bank yang dipilih"}?\n\nJurnal: Dr 2160 / Cr Bank\nSaldo dividen ${investorName}: Rp ${dividendBalance.toLocaleString("id-ID")} → Rp ${(dividendBalance - parsedAmount).toLocaleString("id-ID")}`,
-      )
+      !(await askConfirm({
+        title: `Cairkan bagi hasil ${investorName}?`,
+        rows: [
+          ["Dicairkan", `Rp ${parsedAmount.toLocaleString("id-ID")}`],
+          ["Dibayar dari", selectedBank ? formatBankAccountDisplay(selectedBank) : "-"],
+          ["Saldo bagi hasil", `Rp ${dividendBalance.toLocaleString("id-ID")} → Rp ${(dividendBalance - parsedAmount).toLocaleString("id-ID")}`],
+        ],
+        confirmLabel: `Cairkan Rp ${parsedAmount.toLocaleString("id-ID")}`,
+      }))
     ) {
       return;
     }
@@ -137,6 +145,8 @@ export function WithdrawalModal({
   }
 
   return (
+    <>
+    {confirmDialog}
     <Modal
       open={open}
       onClose={onClose}
@@ -253,5 +263,6 @@ export function WithdrawalModal({
         ) : null}
       </div>
     </Modal>
+    </>
   );
 }

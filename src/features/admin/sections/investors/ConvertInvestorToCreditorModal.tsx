@@ -12,6 +12,7 @@ import {
   Select,
   Skeleton,
   toast,
+  useConfirm,
 } from "@/components/ui";
 import { listInvestors } from "@/features/investors/actions";
 import type { InvestorWithStats } from "@/features/investors/types";
@@ -53,6 +54,7 @@ export function ConvertInvestorToCreditorModal({
   onSaved,
   initialInvestorId,
 }: ConvertInvestorToCreditorModalProps) {
+  const { confirm: askConfirm, ask: askText, dialog: confirmDialog } = useConfirm(); // AE-268
   const [investorId, setInvestorId] = useState<string | null>(null);
   const [principalText, setPrincipalText] = useState("");
   const [interestRatePct, setInterestRatePct] = useState("0");
@@ -158,14 +160,17 @@ export function ConvertInvestorToCreditorModal({
       return;
     }
     if (
-      !confirm(
-        `Convert investor "${selected.fullName}" menjadi kreditur?\n\n` +
-          `• Investor di-exit (status='exited', share 0%)\n` +
-          `• Modal Rp ${selected.modalDisetor.toLocaleString("id-ID")} dipindah ke hutang kreditur Rp ${parsedPrincipal.toLocaleString("id-ID")}\n` +
-          `• Share ${Number(selected.sharePct ?? 0).toFixed(2)}% → jadi treasury (masuk pengelola pool di distribusi berikutnya)\n` +
-          `• Jurnal: Dr 3101 / Cr 2150 sebesar Rp ${parsedPrincipal.toLocaleString("id-ID")}\n\n` +
-          `Aksi ini tidak bisa di-undo otomatis (perlu manual reverse).`,
-      )
+      !(await askConfirm({
+        title: `Ubah ${selected.fullName} jadi kreditur?`,
+        rows: [
+          ["Modal investor", `Rp ${selected.modalDisetor.toLocaleString("id-ID")}`],
+          ["Jadi hutang ke dia", `Rp ${parsedPrincipal.toLocaleString("id-ID")}`],
+          ["Saham", `${(Number(selected.sharePct ?? 0)).toFixed(2).replace(".", ",")}% → 0%`],
+        ],
+        note: "Dia keluar dari daftar investor; sahamnya jadi milik perusahaan (bagiannya masuk ke pengelola saat bagi hasil). Tidak bisa dibatalkan otomatis.",
+        confirmLabel: "Ubah jadi kreditur",
+        tone: "danger",
+      }))
     ) {
       return;
     }
@@ -193,6 +198,8 @@ export function ConvertInvestorToCreditorModal({
   }
 
   return (
+    <>
+    {confirmDialog}
     <Modal
       open={open}
       onClose={onClose}
@@ -402,5 +409,6 @@ export function ConvertInvestorToCreditorModal({
         ) : null}
       </div>
     </Modal>
+    </>
   );
 }

@@ -10,6 +10,7 @@ import {
   Modal,
   NumericInput,
   toast,
+  useConfirm,
 } from "@/components/ui";
 import { formatRupiah } from "@/lib/format";
 import { todayJakarta } from "@/lib/tz";
@@ -43,6 +44,7 @@ export function ShareTransferModal({
   onClose,
   onSaved,
 }: ShareTransferModalProps) {
+  const { confirm: askConfirm, ask: askText, dialog: confirmDialog } = useConfirm(); // AE-268
   const [investors, setInvestors] = useState<InvestorWithStats[]>([]);
   const [loadingList, setLoadingList] = useState(true);
   const [fromId, setFromId] = useState<string | null>(null);
@@ -162,9 +164,16 @@ export function ShareTransferModal({
         ? `${formatRupiah(Number(nominalIdrInput) || 0)} (${delta.toFixed(4)}% share)`
         : `${delta.toFixed(4)}% share`;
     if (
-      !confirm(
-        `P2P transfer ${headline} dari ${fromInvestor?.fullName} ke ${toInvestor?.fullName}?\n\nAfter:\n${fromInvestor?.fullName}: ${fromCurrent.toFixed(4)}% → ${fromAfter.toFixed(4)}%\n${toInvestor?.fullName}: ${toCurrent.toFixed(4)}% → ${toAfter.toFixed(4)}%\n\nTidak ada jurnal (transaksi internal antar pribadi).`,
-      )
+      !(await askConfirm({
+        title: "Pindahkan saham?",
+        rows: [
+          ["Yang dipindah", headline],
+          [fromInvestor?.fullName ?? "Dari", `${(fromCurrent).toFixed(2).replace(".", ",")}% → ${(fromAfter).toFixed(2).replace(".", ",")}%`],
+          [toInvestor?.fullName ?? "Ke", `${(toCurrent).toFixed(2).replace(".", ",")}% → ${(toAfter).toFixed(2).replace(".", ",")}%`],
+        ],
+        note: "Transaksi antar pribadi: kas Mahakan tidak berubah.",
+        confirmLabel: "Pindahkan",
+      }))
     ) {
       return;
     }
@@ -188,6 +197,8 @@ export function ShareTransferModal({
   }
 
   return (
+    <>
+    {confirmDialog}
     <Modal
       open={open}
       onClose={onClose}
@@ -506,6 +517,7 @@ export function ShareTransferModal({
         )}
       </div>
     </Modal>
+    </>
   );
 }
 

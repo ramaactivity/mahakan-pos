@@ -9,7 +9,9 @@ import {
   Send,
   X,
 } from "lucide-react";
-import { Badge, Button, Input, Modal, toast } from "@/components/ui";
+import { Badge, Button, Input, Modal, toast,
+  useConfirm,
+} from "@/components/ui";
 import {
   approveAndPostDistribution,
   cancelDistribution,
@@ -52,6 +54,7 @@ export function DistributionPreviewModal({
   onChanged,
   canApprove,
 }: DistributionPreviewModalProps) {
+  const { confirm: askConfirm, ask: askText, dialog: confirmDialog } = useConfirm(); // AE-268
   const [submitting, setSubmitting] = useState(false);
   /* Sesi AE-80 — reverse modal state. */
   const [showReverseDialog, setShowReverseDialog] = useState(false);
@@ -69,13 +72,19 @@ export function DistributionPreviewModal({
     if (submitting || !dist) return;
     /* Sesi AE-80 — confirm message berbeda per model. V2 post ke Hutang
      * Dividen (2160), bukan langsung kas. */
-    const jurnalDesc = isV2
-      ? "Dr 3201 Prive Owner / Cr 2160 Hutang Dividen (accrual)"
-      : "Dr 3201 Prive Owner / Cr 1101 Kas (langsung)";
+    const total = dist.lines.reduce((a, l) => a + l.amountRupiah, 0);
     if (
-      !window.confirm(
-        `Yakin approve & post distribusi ${periodLabel}?\n\nJurnal: ${jurnalDesc}\nEmail statement ke ${dist.lines.length} holder.`,
-      )
+      !(await askConfirm({
+        title: `Setujui bagi hasil ${periodLabel}?`,
+        rows: [
+          ["Total dibagikan", `Rp ${total.toLocaleString("id-ID")}`],
+          ["Penerima", `${dist.lines.length} orang`],
+        ],
+        note: isV2
+          ? "Saldo bagi hasil tiap penerima bertambah; uangnya baru keluar saat dicairkan. Laporan dikirim ke email penerima."
+          : "Uang langsung dicatat keluar dari kas. Laporan dikirim ke email penerima.",
+        confirmLabel: "Setujui & catat",
+      }))
     ) {
       return;
     }
@@ -114,9 +123,11 @@ export function DistributionPreviewModal({
   async function handleResendAll() {
     if (submitting || !dist) return;
     if (
-      !window.confirm(
-        `Kirim ulang statement ke ${dist.lines.length} holder periode ${periodLabel}?`,
-      )
+      !(await askConfirm({
+        title: "Kirim ulang laporan bagi hasil?",
+        message: `Email laporan ${periodLabel} dikirim lagi ke ${dist.lines.length} penerima.`,
+        confirmLabel: "Kirim ulang",
+      }))
     ) {
       return;
     }
@@ -135,11 +146,15 @@ export function DistributionPreviewModal({
 
   async function handleCancel() {
     if (submitting || !dist) return;
-    const reason = window.prompt("Alasan cancel distribusi:", "");
-    if (!reason || reason.trim().length < 3) {
-      toast.error("Alasan minimal 3 karakter");
-      return;
-    }
+    const reason = await askText({
+      title: `Batalkan draf bagi hasil ${periodLabel}?`,
+      inputLabel: "Alasan",
+      placeholder: "Misal: laba bersih belum final",
+      minLength: 3,
+      confirmLabel: "Batalkan draf",
+      tone: "danger",
+    });
+    if (!reason) return;
     setSubmitting(true);
     const res = await cancelDistribution(dist.id, reason);
     setSubmitting(false);
@@ -158,6 +173,8 @@ export function DistributionPreviewModal({
   );
 
   return (
+    <>
+    {confirmDialog}
     <Modal
       open={open}
       onClose={onClose}
@@ -420,6 +437,7 @@ export function DistributionPreviewModal({
         </div>
       ) : null}
     </Modal>
+    </>
   );
 }
 

@@ -60,3 +60,6 @@ export { Toaster, toast } from "./Toast";
 
 export { Tabs, TabList, Tab, TabPanel } from "./Tabs";
 export type { TabsProps, TabListProps, TabProps, TabPanelProps } from "./Tabs";
+
+export { useConfirm } from "./ConfirmDialog";
+export type { ConfirmOptions, AskOptions, ConfirmRow } from "./ConfirmDialog";

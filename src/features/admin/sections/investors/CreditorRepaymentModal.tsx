@@ -16,6 +16,7 @@ import {
   Modal,
   Select,
   toast,
+  useConfirm,
 } from "@/components/ui";
 import {
   formatBankAccountDisplay,
@@ -72,6 +73,7 @@ export function CreditorRepaymentModal({
   onClose,
   onSaved,
 }: CreditorRepaymentModalProps) {
+  const { confirm: askConfirm, ask: askText, dialog: confirmDialog } = useConfirm(); // AE-268
   const [principalAmount, setPrincipalAmount] = useState("");
   const [interestAmount, setInterestAmount] = useState("");
   const [fundingSource, setFundingSource] =
@@ -223,13 +225,22 @@ export function CreditorRepaymentModal({
   async function handleSubmit() {
     if (submitting || !validation.ok) return;
     const selectedBank = bankList.find((b) => b.id === bankAccountId);
-    const sumberLine = byPengelola
-      ? `Sumber: uang pengelola ${selectedPengelola?.fullName ?? "-"}\nModal ${selectedPengelola?.fullName ?? ""} naik jadi ${formatRupiah((selectedPengelola?.modalDisetor ?? 0) + total)}`
-      : `Via: ${selectedBank ? formatBankAccountDisplay(selectedBank) : "-"}`;
     if (
-      !window.confirm(
-        `Bayar cicilan ${creditor.fullName}?\nPokok: ${formatRupiah(parsedPrincipal)}\nBunga: ${formatRupiah(parsedInterest)}\nTotal: ${formatRupiah(total)}\n${sumberLine}`,
-      )
+      !(await askConfirm({
+        title: `Bayar cicilan ${creditor.fullName}?`,
+        rows: [
+          ["Pokok", formatRupiah(parsedPrincipal)],
+          ["Bunga", formatRupiah(parsedInterest)],
+          ["Total", formatRupiah(total)],
+          byPengelola
+            ? ["Dibayar oleh", `${selectedPengelola?.fullName ?? "-"} (uang pribadi)`]
+            : ["Dari rekening", selectedBank ? formatBankAccountDisplay(selectedBank) : "-"],
+        ],
+        note: byPengelola
+          ? `Kas Mahakan tidak berkurang. Modal ${selectedPengelola?.fullName ?? ""} naik jadi ${formatRupiah((selectedPengelola?.modalDisetor ?? 0) + total)}.`
+          : undefined,
+        confirmLabel: `Bayar ${formatRupiah(total)}`,
+      }))
     ) {
       return;
     }
@@ -259,6 +270,8 @@ export function CreditorRepaymentModal({
   }
 
   return (
+    <>
+    {confirmDialog}
     <Modal
       open={open}
       onClose={onClose}
@@ -534,5 +547,6 @@ export function CreditorRepaymentModal({
         ) : null}
       </div>
     </Modal>
+    </>
   );
 }
