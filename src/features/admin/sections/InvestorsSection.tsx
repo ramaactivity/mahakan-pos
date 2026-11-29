@@ -11,6 +11,7 @@ import {
   Pencil,
   PlayCircle,
   Plus,
+  Search,
   Trash2,
   TrendingUp,
   Upload,
@@ -151,14 +152,15 @@ export function InvestorsSection({ viewerRole }: InvestorsSectionProps) {
         </div>
       </header>
 
-      <div className="flex gap-1 border-b border-neutral-200">
+      {/* Sesi AE-268 — 7 tab tidak muat di HP: digeser, bukan patah baris. */}
+      <div className="-mx-6 flex gap-1 overflow-x-auto border-b border-neutral-200 px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {TABS.map((t) => (
           <button
             key={t.key}
             type="button"
             onClick={() => setTab(t.key)}
             className={cn(
-              "border-b-2 px-4 py-2 text-sm font-medium transition-colors",
+              "min-h-11 shrink-0 whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium transition-colors",
               tab === t.key
                 ? "border-mahakan-green-700 text-mahakan-green-900"
                 : "border-transparent text-neutral-500 hover:text-neutral-900",
@@ -320,7 +322,7 @@ function InvestorsTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
   return (
     <div className="space-y-4">
       {/* Summary stats grid */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile
           icon={Users}
           label="Investor Aktif"
@@ -359,12 +361,15 @@ function InvestorsTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
       {/* Action bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-white p-3">
         <div className="flex flex-1 flex-wrap items-center gap-2">
-          <Input
-            placeholder="🔍 Cari nama / NIK / email / telp..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="flex-1 min-w-[200px]"
-          />
+          <div className="min-w-0 flex-1 basis-full sm:basis-auto sm:min-w-[240px]">
+            <Input
+              placeholder="Cari nama, NIK, email, atau HP"
+              leadingIcon={<Search className="size-4" aria-hidden />}
+              aria-label="Cari investor"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
           <div className="min-w-[160px]">
             <Select
               value={statusFilter}
@@ -541,7 +546,7 @@ function PengelolaTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
   return (
     <div className="space-y-4">
       {/* Summary cards (3-up) */}
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <StatTile
           icon={Banknote}
           label="Modal Pengelola"
@@ -947,8 +952,12 @@ function toInvestorWithStats(view: InvestorRowView): InvestorWithStats {
 
 /* Grid column template: align header + body rows. Tailwind arbitrary value
  * supaya className stable (memo-friendly), tidak via style object. */
+/* Sesi AE-268 — dulu 7 kolom tetap = 1.040px, kolom Aksi terpotong di layar
+ * ~1230px (wadah 956px). Pekerjaan pindah ke baris kecil di bawah nama dan
+ * kolom boleh menyusut (minimal ±730px → muat mulai lg). Di bawah lg baris
+ * jadi kartu 2 kolom (lihat order-* di InvestorRow). */
 const INVESTOR_COLS =
-  "grid-cols-[minmax(200px,1.6fr)_minmax(120px,1fr)_140px_180px_140px_110px_150px]";
+  "grid-cols-2 lg:grid-cols-[minmax(180px,2fr)_minmax(110px,1fr)_minmax(120px,1fr)_minmax(110px,1fr)_96px_116px]";
 
 const InvestorRow = memo(function InvestorRow({
   inv,
@@ -973,33 +982,33 @@ const InvestorRow = memo(function InvestorRow({
     <div
       role="row"
       className={cn(
-        "grid items-center border-b border-neutral-100 text-sm transition-colors",
+        "grid items-center gap-y-1 border-b border-neutral-100 py-2 text-sm transition-colors lg:gap-y-0 lg:py-0",
         INVESTOR_COLS,
         highlighted
           ? "bg-mahakan-green-50 ring-2 ring-mahakan-green-500/40"
           : "hover:bg-neutral-50",
       )}
     >
-      <div role="cell" className="px-3 py-2">
-        <p className="font-medium text-neutral-900">{inv.fullName}</p>
+      <div role="cell" className="order-1 min-w-0 px-3 lg:order-none lg:py-2">
+        <p className="truncate font-medium text-neutral-900">{inv.fullName}</p>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-neutral-500">
-          {inv.nikMasked ? <span>NIK: {inv.nikMasked}</span> : null}
-          {inv.email ? <span>· {inv.email}</span> : null}
-          {inv.igHandle ? <span>· {inv.igHandle}</span> : null}
+          {inv.occupation ? <span>{inv.occupation}</span> : null}
+          {inv.nikMasked ? <span>NIK {inv.nikMasked}</span> : null}
+          {inv.email ? <span className="max-w-full truncate">{inv.email}</span> : null}
+          {inv.igHandle ? <span>{inv.igHandle}</span> : null}
         </div>
-      </div>
-      <div role="cell" className="px-3 py-2 text-neutral-700">
-        {inv.occupation ?? "—"}
       </div>
       <div
         role="cell"
-        className="px-3 py-2 text-right tabular-nums font-semibold text-neutral-900"
+        className="order-3 whitespace-nowrap px-3 tabular-nums font-semibold text-neutral-900 lg:order-none lg:py-2 lg:text-right"
       >
+        <span className="mr-1 text-[11px] font-normal text-neutral-500 lg:hidden">Modal</span>
         {formatRupiah(inv.modalDisetor)}
       </div>
-      <div role="cell" className="px-3 py-2">
-        <div className="flex items-center gap-2">
-          <div className="relative h-1.5 w-20 overflow-hidden rounded-full bg-neutral-200">
+      <div role="cell" className="order-4 px-3 lg:order-none lg:py-2">
+        <div className="flex items-center justify-end gap-2 lg:justify-start">
+          <span className="text-[11px] text-neutral-500 lg:hidden">Porsi</span>
+          <div className="relative h-1.5 w-12 overflow-hidden rounded-full bg-neutral-200 xl:w-20">
             <div
               className="absolute inset-y-0 left-0 bg-mahakan-green-700 transition-all"
               style={{ width: `${Math.min(100, inv.sharePct)}%` }}
@@ -1010,7 +1019,8 @@ const InvestorRow = memo(function InvestorRow({
           </span>
         </div>
       </div>
-      <div role="cell" className="px-3 py-2 text-right tabular-nums">
+      <div role="cell" className="order-5 whitespace-nowrap px-3 tabular-nums lg:order-none lg:py-2 lg:text-right">
+        <span className="mr-1 text-[11px] text-neutral-500 lg:hidden">Bagi hasil tahun ini</span>
         {inv.dividendYtd > 0 ? (
           <span className="text-emerald-700">
             {formatRupiah(inv.dividendYtd)}
@@ -1019,10 +1029,10 @@ const InvestorRow = memo(function InvestorRow({
           <span className="text-neutral-400">—</span>
         )}
       </div>
-      <div role="cell" className="px-3 py-2">
+      <div role="cell" className="order-2 px-3 text-right lg:order-none lg:py-2 lg:text-left">
         <StatusBadge status={inv.status} />
       </div>
-      <div role="cell" className="px-3 py-2 text-right">
+      <div role="cell" className="order-6 px-3 text-right lg:order-none lg:py-2">
         {canManage || docCount !== null ? (
           <div className="flex justify-end gap-1">
             {docCount !== null ? (
@@ -1103,21 +1113,22 @@ function VirtualInvestorList({
       <div
         role="row"
         className={cn(
-          "grid border-b border-neutral-200 bg-neutral-50 text-left text-sm font-semibold text-neutral-600",
+          "hidden border-b border-neutral-200 bg-neutral-50 text-left text-sm font-semibold text-neutral-600 lg:grid",
           INVESTOR_COLS,
         )}
       >
         <div role="columnheader" className="px-3 py-2.5">
           Nama
         </div>
-        <div role="columnheader" className="px-3 py-2.5">
-          Pekerjaan
-        </div>
         <div role="columnheader" className="px-3 py-2.5 text-right">
           Modal
         </div>
-        <div role="columnheader" className="px-3 py-2.5">
-          % Saham
+        <div
+          role="columnheader"
+          className="px-3 py-2.5"
+          title="Modal investor ini dibanding total modal semua investor aktif — bukan persen saham resmi (lihat tab Mutasi Saham)"
+        >
+          Porsi Modal
         </div>
         <div role="columnheader" className="px-3 py-2.5 text-right">
           Bagi Hasil Tahun Ini
@@ -1326,14 +1337,15 @@ function StatTile({
   return (
     <div className={`rounded-lg border p-3 ${cls}`}>
       <div className="flex items-start gap-2">
-        <div className={`shrink-0 rounded-md p-2 ${iconCls}`}>
+        <div className={`hidden shrink-0 rounded-md p-2 sm:block ${iconCls}`}>
           <Icon className="size-4" />
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-[10px] font-medium uppercase tracking-wide text-neutral-600">
             {label}
           </p>
-          <p className="truncate text-base font-bold tabular-nums text-neutral-900 lg:text-lg">
+          {/* Sesi AE-268 — dulu truncate: angka rupiah terpotong "47 ditampi…". */}
+          <p className="text-base font-bold leading-tight tabular-nums text-neutral-900 [overflow-wrap:anywhere] lg:text-lg">
             {value}
           </p>
           <p className="text-[11px] text-neutral-500">{sub}</p>
