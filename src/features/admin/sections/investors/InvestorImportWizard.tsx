@@ -442,7 +442,7 @@ export function InvestorImportWizard({
             <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
               <p className="mb-1 font-semibold">⚠️ Format tanggal</p>
               <p>Pakai YYYY-MM-DD (mis. 1999-06-02) atau text bulan
-                ("02 June 1999").</p>
+                (&ldquo;02 June 1999&rdquo;).</p>
             </div>
           </div>
         </div>
@@ -476,7 +476,7 @@ export function InvestorImportWizard({
                 ℹ️ Share % auto-konversi dari format desimal Excel
               </p>
               <p className="mt-0.5">
-                Kolom Share % terdeteksi pakai format Excel "Percent" (underlying
+                Kolom Share % terdeteksi pakai format Excel &ldquo;Percent&rdquo; (underlying
                 value 0–1, mis. <code>0,0862</code>). Sistem otomatis mengalikan
                 100 supaya jadi persentase (0,0862 → 8,62%). Cek tabel di bawah
                 — kalau nilai-nya sudah benar, lanjut import.
@@ -560,12 +560,13 @@ export function InvestorImportWizard({
                 />
                 <span>
                   <span className="block font-semibold text-neutral-900">
-                    Tambah / Update (Upsert)
+                    Tambah baru + perbarui data diri
                   </span>
                   <span className="mt-0.5 block text-[11px] text-neutral-600">
-                    Kalau nama / NIK sudah ada, <strong>update</strong> field-nya
-                    pakai nilai baru dari CSV (nominal, email, dll). Cocok
-                    untuk re-upload setelah koreksi data.
+                    Kalau nama / NIK sudah ada, data diri (HP, email, rekening,
+                    alamat) diperbarui. Modal, persen saham, saldo bagi hasil,
+                    dan status <strong>tidak diubah</strong> — ubah lewat menu
+                    transaksinya supaya tercatat di pembukuan.
                   </span>
                 </span>
               </label>

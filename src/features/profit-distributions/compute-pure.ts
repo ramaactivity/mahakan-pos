@@ -470,21 +470,34 @@ export function computeDistributionV2(
       const sortedPengelola = [...pengelola].sort(
         (a, b) => b.modalDisetor - a.modalDisetor,
       );
+      /* Sesi AE-268 — largest-remainder split: floor every share, then
+       * hand the leftover rupiah (+1 each) to the biggest fractions. The old
+       * "last row absorbs the residue" went NEGATIVE on tiny pools (3 rupiah
+       * over 5 equal pengelola → 1+1+1+1 then −1, rejected by amount ≥ 0). */
+      const raw = sortedPengelola.map(
+        (p) => (Math.max(0, p.modalDisetor) / totalPengelolaModal) * pengelolaPoolAmount,
+      );
+      const floors = raw.map((x) => Math.floor(x));
+      let leftover = pengelolaPoolAmount - floors.reduce((a, b) => a + b, 0);
+      const byFraction = raw
+        .map((x, i) => ({ i, frac: x - floors[i] }))
+        .sort((a, b) => b.frac - a.frac || a.i - b.i);
+      for (const { i } of byFraction) {
+        if (leftover <= 0) break;
+        floors[i] += 1;
+        leftover -= 1;
+      }
       for (let i = 0; i < sortedPengelola.length; i++) {
         const p = sortedPengelola[i];
         const modal = Math.max(0, p.modalDisetor);
         const pct = (modal / totalPengelolaModal) * 100;
-        const amount =
-          i < sortedPengelola.length - 1
-            ? roundRupiah((modal / totalPengelolaModal) * pengelolaPoolAmount)
-            : pengelolaPoolAmount - pengelolaDistributed; // last absorb
         perPengelola.push({
           id: p.id,
           modalDisetor: p.modalDisetor,
           sharePct: Number(pct.toFixed(4)),
-          amount,
+          amount: floors[i],
         });
-        pengelolaDistributed += amount;
+        pengelolaDistributed += floors[i];
       }
     } else {
       /* Defensive: pengelola ada tapi modal=0 → equal split. */

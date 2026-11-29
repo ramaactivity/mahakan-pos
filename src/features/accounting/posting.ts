@@ -256,8 +256,16 @@ async function findExistingEntry(
   return row ?? null;
 }
 
+/** Transaction handle accepted by recordJournal (Sesi AE-268). */
+export type JournalTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 export async function recordJournal(
   input: RecordJournalInput,
+  /* Sesi AE-268 — pass the caller's transaction so the journal commits or
+   * rolls back together with the module rows (repayment, dividend balance,
+   * capital movement). Without it the journal committed on its own
+   * connection first; a later failure left GL and subledger apart. */
+  opts?: { tx?: JournalTx },
 ): Promise<RecordJournalResult> {
   // Idempotency: short-circuit before any work.
   const existing = await findExistingEntry(
@@ -281,7 +289,7 @@ export async function recordJournal(
   // Period derivation
   const { year, month } = jakartaYearMonthFromIso(input.entryDate);
 
-  return db.transaction(async (tx) => {
+  const run = async (tx: JournalTx): Promise<RecordJournalResult> => {
     // Resolve or create period
     let [periodRow] = await tx
       .select({
@@ -413,5 +421,45 @@ export async function recordJournal(
       periodId: periodRow.id,
       created: true,
     };
-  });
+  };
+  return opts?.tx ? run(opts.tx) : db.transaction(run);
+}
+
+/**
+ * Sesi AE-268 — counter lines built from the ORIGINAL journal (debit ↔
+ * credit), so a module reversal hits exactly the accounts that were posted
+ * even if a resolver mapping changed since (BNI 1112 → 1113, AE-261).
+ * Returns null when no original exists (caller falls back to its mapper).
+ * Throws JOURNAL_ALREADY_REVERSED when the original was already undone via
+ * Akuntansi → Batalkan Jurnal: posting another counter entry would undo it
+ * twice (the Opie buyback left BCA Rp 1 jt too high this way).
+ */
+export async function counterLinesOf(
+  entryId: string | null | undefined,
+  tx: JournalTx,
+): Promise<JournalLineInput[] | null> {
+  if (!entryId) return null;
+  const [entry] = await tx
+    .select({ status: journalEntries.status })
+    .from(journalEntries)
+    .where(eq(journalEntries.id, entryId))
+    .limit(1);
+  if (!entry) return null;
+  if (entry.status === "reversed") throw new Error("JOURNAL_ALREADY_REVERSED");
+  const lines = await tx
+    .select({
+      accountId: journalLines.accountId,
+      debit: journalLines.debit,
+      credit: journalLines.credit,
+      description: journalLines.description,
+    })
+    .from(journalLines)
+    .where(eq(journalLines.entryId, entryId));
+  if (lines.length === 0) return null;
+  return lines.map((l) => ({
+    accountId: l.accountId,
+    debit: Number(l.credit),
+    credit: Number(l.debit),
+    description: `Dibatalkan: ${l.description ?? ""}`,
+  }));
 }

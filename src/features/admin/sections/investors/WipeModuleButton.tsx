@@ -88,18 +88,10 @@ export function WipeModuleButton({ isOwner }: WipeModuleButtonProps) {
       `Wipe selesai: ${res.data.rowsDeleted.totalRows} row dihapus. Owner bisa input ulang via CSV.`,
     );
     setOpen(false);
-    /* Invalidate semua query investor module — biar UI refresh ke empty state. */
-    queryClient.invalidateQueries({ queryKey: ["admin", "investors"] });
-    queryClient.invalidateQueries({ queryKey: ["admin", "pengelola"] });
-    queryClient.invalidateQueries({ queryKey: ["admin", "creditors"] });
-    queryClient.invalidateQueries({
-      queryKey: ["admin", "creditor-repayments"],
-    });
-    queryClient.invalidateQueries({
-      queryKey: ["admin", "share-transactions"],
-    });
-    queryClient.invalidateQueries({ queryKey: ["admin", "withdrawals"] });
-    queryClient.invalidateQueries({ queryKey: ["admin", "distributions"] });
+    /* Sesi AE-268 — refresh EVERYTHING: the tabs use keys like ["investors"],
+     * ["pengelola"], ["distributions"] that the old ["admin", …] list missed,
+     * so the screen kept showing wiped data. */
+    queryClient.invalidateQueries();
   }
 
   return (

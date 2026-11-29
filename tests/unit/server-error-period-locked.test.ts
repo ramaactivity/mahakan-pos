@@ -20,4 +20,8 @@ describe("logAndSanitize PERIOD_LOCKED", () => {
   it("other errors keep the fallback", () => {
     expect(logAndSanitize(new Error("Failed query: select 1"), "t", "gagal")).toBe("gagal");
   });
+
+  it("ALREADY_PROCESSED → pesan klik dobel", () => {
+    expect(logAndSanitize(new Error("ALREADY_PROCESSED"), "t", "gagal")).toContain("sudah diproses");
+  });
 });

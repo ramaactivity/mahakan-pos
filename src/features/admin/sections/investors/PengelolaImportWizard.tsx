@@ -426,11 +426,11 @@ export function PengelolaImportWizard({ open, onClose, onImported }: Props) {
                 />
                 <span>
                   <span className="block font-semibold text-neutral-900">
-                    Tambah / Update (Upsert)
+                    Tambah baru + perbarui data diri
                   </span>
                   <span className="mt-0.5 block text-[11px] text-neutral-600">
-                    Kalau nama sudah ada → update field-nya. Cocok untuk
-                    update saldo dividen seed.
+                    Kalau nama sudah ada, data diri diperbarui. Modal, saldo
+                    bagi hasil, dan status <strong>tidak diubah</strong>.
                   </span>
                 </span>
               </label>

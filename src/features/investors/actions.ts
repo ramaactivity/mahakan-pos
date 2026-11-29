@@ -144,7 +144,7 @@ export async function createInvestor(
       })
       .returning();
 
-    logAudit({
+    await logAudit({
       eventType: "investor.create",
       userId: session.user.id,
       entityType: "investor",
@@ -237,7 +237,7 @@ export async function updateInvestor(
       return fail("NOT_FOUND", "Investor tidak ditemukan / outlet mismatch");
     }
 
-    logAudit({
+    await logAudit({
       eventType: "investor.update",
       userId: session.user.id,
       entityType: "investor",
@@ -311,7 +311,7 @@ export async function deleteInvestor(
       ),
     );
 
-  logAudit({
+  await logAudit({
     eventType: "investor.delete",
     userId: session.user.id,
     entityType: "investor",
@@ -363,6 +363,9 @@ export async function bulkImportInvestors(
       fullName: investors.fullName,
       nik: investors.nik,
       dividendBalance: investors.dividendBalance,
+      modalDisetor: investors.modalDisetor,
+      sharePct: investors.sharePct,
+      status: investors.status,
     })
     .from(investors)
     .where(
@@ -373,11 +376,11 @@ export async function bulkImportInvestors(
     );
   const existingByNik = new Map<string, string>();
   const existingByName = new Map<string, string>();
-  const existingById = new Map<string, { dividendBalance: number }>();
+  const existingById = new Map<string, { dividendBalance: number; modalDisetor: number; sharePct: string; status: string }>();
   for (const r of existing) {
     if (r.nik) existingByNik.set(r.nik, r.id);
     existingByName.set(r.fullName.trim().toLowerCase(), r.id);
-    existingById.set(r.id, { dividendBalance: r.dividendBalance });
+    existingById.set(r.id, { dividendBalance: r.dividendBalance, modalDisetor: r.modalDisetor, sharePct: r.sharePct, status: r.status });
   }
 
   const result: BulkImportInvestorsResult = {
@@ -414,15 +417,38 @@ export async function bulkImportInvestors(
     const matchedId = nikMatchId ?? nameMatchId;
 
     if (matchedId) {
+      /* Sesi AE-268 — a second row for a person inserted earlier in THIS
+       * file has no real id yet ("PENDING_INSERT"); updating it used to send
+       * `WHERE id='PENDING_INSERT'` to the DB. Treat it as a duplicate. */
+      if (matchedId === "PENDING_INSERT") {
+        result.skippedDuplicate += 1;
+        continue;
+      }
       if (mode === "upsert") {
         /* Sesi AE-178 — PARTIAL UPSERT: hanya update field yang ada nilai di
          * CSV. Field null/kosong DI-SKIP supaya re-upload CSV (mis. owner
          * upload ulang untuk koreksi nama doang) tidak nimpa phone/email/bank
          * existing dengan null. Field wajib (fullName, modalDisetor) selalu
          * di-update karena schema enforce non-null. */
+        /* Sesi AE-268 — money/ownership fields (modal, share %, dividend
+         * balance, status) are NOT overwritten for an existing investor:
+         * they carry journals (talangan top-ups, buyback, dividends) and a
+         * re-uploaded old file silently undid them. Only profile data is
+         * refreshed; differences are reported back to the owner. */
+        const ex = existingById.get(matchedId);
+        const diffs: string[] = [];
+        if (ex && r.modalDisetor !== ex.modalDisetor) diffs.push("modal");
+        if (ex && r.sharePct != null && r.sharePct.toFixed(4) !== Number(ex.sharePct).toFixed(4)) diffs.push("persen saham");
+        if (ex && r.dividendBalance != null && r.dividendBalance !== ex.dividendBalance) diffs.push("saldo bagi hasil");
+        if (ex && r.status && r.status !== ex.status) diffs.push("status");
+        if (diffs.length > 0) {
+          result.errors.push({
+            row: i + 1,
+            reason: `${r.fullName}: data diri diperbarui, tapi ${diffs.join(", ")} TIDAK diubah. Angka uang & saham hanya bisa diubah lewat menu transaksinya supaya tercatat di pembukuan.`,
+          });
+        }
         const updateVals: Partial<typeof investors.$inferInsert> = {
           fullName: r.fullName,
-          modalDisetor: r.modalDisetor,
           updatedBy: session.user.id,
           updatedAt: new Date(),
         };
@@ -438,20 +464,6 @@ export async function bulkImportInvestors(
           updateVals.bankAccountNumber = r.bankAccountNumber;
         if (r.bankAccountHolderName != null)
           updateVals.bankAccountHolderName = r.bankAccountHolderName;
-        /* Sesi AE-80 follow-up — apply optional v2 fields kalau di-CSV. */
-        if (r.sharePct != null) {
-          updateVals.sharePct = r.sharePct.toFixed(4);
-        }
-        if (r.dividendBalance != null) {
-          updateVals.dividendBalance = r.dividendBalance;
-        }
-        if (r.status) {
-          updateVals.status = r.status;
-          if (r.status === "exited") {
-            /* Auto-stamp exitedAt kalau owner mark exited via CSV. */
-            updateVals.exitedAt = new Date();
-          }
-        }
         upsertTargets.push({
           rowIdx: i + 1,
           existingId: matchedId,
@@ -634,7 +646,7 @@ export async function bulkImportInvestors(
     }
   }
 
-  logAudit({
+  await logAudit({
     eventType: "investor.import",
     userId: session.user.id,
     entityType: "investor",

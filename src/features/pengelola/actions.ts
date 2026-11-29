@@ -105,7 +105,7 @@ export async function createPengelola(
       })
       .returning();
 
-    logAudit({
+    await logAudit({
       eventType: "pengelola.create",
       userId: session.user.id,
       entityType: "pengelola",
@@ -187,7 +187,7 @@ export async function updatePengelola(
       );
     }
 
-    logAudit({
+    await logAudit({
       eventType: "pengelola.update",
       userId: session.user.id,
       entityType: "pengelola",
@@ -246,7 +246,7 @@ export async function deletePengelola(
       ),
     );
 
-  logAudit({
+  await logAudit({
     eventType: "pengelola.delete",
     userId: session.user.id,
     entityType: "pengelola",
@@ -293,6 +293,8 @@ export async function bulkImportPengelola(
       id: pengelola.id,
       fullName: pengelola.fullName,
       dividendBalance: pengelola.dividendBalance,
+      modalDisetor: pengelola.modalDisetor,
+      status: pengelola.status,
     })
     .from(pengelola)
     .where(
@@ -301,11 +303,13 @@ export async function bulkImportPengelola(
         isNull(pengelola.deletedAt),
       ),
     );
-  const existingByName = new Map<string, { id: string; dividendBalance: number }>();
+  const existingByName = new Map<string, { id: string; dividendBalance: number; modalDisetor?: number; status?: string }>();
   for (const r of existing) {
     existingByName.set(r.fullName.trim().toLowerCase(), {
       id: r.id,
       dividendBalance: r.dividendBalance,
+      modalDisetor: r.modalDisetor,
+      status: r.status,
     });
   }
 
@@ -334,12 +338,28 @@ export async function bulkImportPengelola(
     const r = rows[i];
     const matched = existingByName.get(r.fullName.trim().toLowerCase());
     if (matched) {
+      /* Sesi AE-268 — second row for a person inserted earlier in this file. */
+      if (matched.id === "PENDING") {
+        result.skippedDuplicate += 1;
+        continue;
+      }
       if (mode === "upsert") {
+        /* Sesi AE-268 — modal, dividend balance & status are NOT overwritten
+         * for an existing pengelola (talangan top-ups carry journals). */
+        const diffs: string[] = [];
+        if (matched.modalDisetor !== undefined && r.modalDisetor !== matched.modalDisetor) diffs.push("modal");
+        if (r.dividendBalance != null && r.dividendBalance !== matched.dividendBalance) diffs.push("saldo bagi hasil");
+        if (r.status && matched.status && r.status !== matched.status) diffs.push("status");
+        if (diffs.length > 0) {
+          result.errors.push({
+            row: i + 1,
+            reason: `${r.fullName}: data diri diperbarui, tapi ${diffs.join(", ")} TIDAK diubah. Angka uang hanya bisa diubah lewat menu transaksinya supaya tercatat di pembukuan.`,
+          });
+        }
         /* Sesi AE-178 — PARTIAL UPSERT: skip field null supaya re-upload
          * tidak nimpa data existing (mis. phone yang sudah ada di DB). */
         const vals: Partial<typeof pengelola.$inferInsert> = {
           fullName: r.fullName,
-          modalDisetor: r.modalDisetor,
           updatedBy: session.user.id,
           updatedAt: new Date(),
         };
@@ -354,19 +374,12 @@ export async function bulkImportPengelola(
           vals.bankAccountNumber = r.bankAccountNumber;
         if (r.bankAccountHolderName != null)
           vals.bankAccountHolderName = r.bankAccountHolderName;
-        if (r.dividendBalance != null) {
-          vals.dividendBalance = r.dividendBalance;
-        }
-        if (r.status) {
-          vals.status = r.status;
-          if (r.status === "exited") vals.exitedAt = new Date();
-        }
         upsertTargets.push({
           rowIdx: i + 1,
           existingId: matched.id,
           values: vals,
           oldBalance: matched.dividendBalance,
-          newBalance: r.dividendBalance ?? null,
+          newBalance: null, // AE-268: balance no longer changed by import
         });
       } else {
         result.skippedDuplicate += 1;
@@ -515,7 +528,7 @@ export async function bulkImportPengelola(
     }
   }
 
-  logAudit({
+  await logAudit({
     eventType: "pengelola.import",
     userId: session.user.id,
     entityType: "pengelola",

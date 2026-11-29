@@ -20,8 +20,9 @@ import {
   lockInvestors,
   lockOutletDividenAdvisory,
   lockPengelola,
+  claimRowStatus,
 } from "@/lib/db/locking";
-import { recordJournal } from "@/features/accounting/posting";
+import { counterLinesOf, recordJournal } from "@/features/accounting/posting";
 import { normalizeReceiptUrl } from "@/features/accounting/receipt-url";
 import {
   mapCreditorCreate,
@@ -270,12 +271,12 @@ export async function createCreditor(
           principal: v.principalOriginal,
           receivedBankAccountId: v.receivedBankAccountId ?? null,
         },
-      });
+      }, { tx });
 
       return created;
     });
 
-    logAudit({
+    await logAudit({
       eventType: "creditor.create",
       userId: session.user.id,
       entityType: "creditor",
@@ -385,7 +386,7 @@ export async function updateCreditor(
       )
       .returning();
 
-    logAudit({
+    await logAudit({
       eventType: "creditor.update",
       userId: session.user.id,
       entityType: "creditor",
@@ -437,7 +438,7 @@ export async function deleteCreditor(
       and(eq(creditors.id, id), eq(creditors.outletId, session.user.outletId)),
     );
 
-  logAudit({
+  await logAudit({
     eventType: "creditor.delete",
     userId: session.user.id,
     entityType: "creditor",
@@ -662,7 +663,7 @@ export async function postRepayment(
           paidByPengelolaId: pengelolaRow?.id ?? null,
           paidByPengelolaName: pengelolaRow?.fullName ?? null,
         },
-      });
+      }, { tx });
 
       /* Sesi AE-208 — pengelola menalangi: hutang ke kreditur berpindah
        * jadi modal pengelola. Modalnya naik sebesar TOTAL yang keluar dari
@@ -732,7 +733,7 @@ export async function postRepayment(
       };
     });
 
-    logAudit({
+    await logAudit({
       eventType: "creditor_repayment.post",
       userId: session.user.id,
       entityType: "creditor_repayment",
@@ -887,6 +888,7 @@ export async function reverseRepayment(
 
   try {
     const result = await db.transaction(async (tx) => {
+      await claimRowStatus(tx, "creditor_repayments", rp.id, "posted"); // AE-268: anti klik dobel
       await lockCreditor(tx, rp.creditorId);
       if (rp.bankAccountId) {
         await lockBankAccountAdvisory(tx, rp.bankAccountId);
@@ -910,7 +912,7 @@ export async function reverseRepayment(
         }
       }
 
-      const lines = mapCreditorRepaymentReversal({
+      const lines = (await counterLinesOf(rp.journalEntryId, tx)) ?? mapCreditorRepaymentReversal({
         principalAmount: rp.principalAmount,
         interestAmount: rp.interestAmount,
         creditorName: creditor.fullName,
@@ -935,7 +937,7 @@ export async function reverseRepayment(
           fundingSource: rp.fundingSource,
           paidByPengelolaId: rp.paidByPengelolaId,
         },
-      });
+      }, { tx });
 
       /* Sesi AE-208 — tarik balik kenaikan modal pengelola.
        *
@@ -1001,7 +1003,7 @@ export async function reverseRepayment(
       return { journalEntryId: journalResult.entryId };
     });
 
-    logAudit({
+    await logAudit({
       eventType: "creditor_repayment.reverse",
       userId: session.user.id,
       entityType: "creditor_repayment",
@@ -1238,7 +1240,7 @@ export async function convertInvestorToCreditor(
           principal,
           exitReason: v.exitReason,
         },
-      });
+      }, { tx });
 
       /* Link journal ke capital_movement. */
       await tx
@@ -1256,7 +1258,7 @@ export async function convertInvestorToCreditor(
       };
     });
 
-    logAudit({
+    await logAudit({
       eventType: "creditor.convert_from_investor",
       userId: session.user.id,
       entityType: "creditor",
@@ -1285,7 +1287,7 @@ export async function convertInvestorToCreditor(
     );
 
     /* Mirror audit dari sisi investor agar muncul di timeline investor juga. */
-    logAudit({
+    await logAudit({
       eventType: "investor.convert_to_creditor",
       userId: session.user.id,
       entityType: "investor",
@@ -1383,6 +1385,9 @@ export async function bulkImportCreditors(
       id: creditors.id,
       fullName: creditors.fullName,
       startDate: creditors.startDate,
+      principalOriginal: creditors.principalOriginal,
+      principalOutstanding: creditors.principalOutstanding,
+      status: creditors.status,
     })
     .from(creditors)
     .where(
@@ -1392,11 +1397,13 @@ export async function bulkImportCreditors(
       ),
     );
   const existingByKey = new Map<string, string>();
+  const existingMoney = new Map<string, { original: number; outstanding: number; status: string }>();
   for (const r of existing) {
     existingByKey.set(
       `${r.fullName.trim().toLowerCase()}|${r.startDate}`,
       r.id,
     );
+    existingMoney.set(r.id, { original: r.principalOriginal, outstanding: r.principalOutstanding, status: r.status });
   }
 
   const result: BulkImportCreditorsResult = {
@@ -1424,14 +1431,31 @@ export async function bulkImportCreditors(
     const outstanding = r.principalOutstanding ?? r.principalOriginal;
 
     if (matchedId) {
+      /* Sesi AE-268 — second row for a creditor inserted earlier in this file. */
+      if (matchedId === "PENDING") {
+        result.skippedDuplicate += 1;
+        continue;
+      }
       if (mode === "upsert") {
+        /* Sesi AE-268 — principal (original/outstanding) & status are NOT
+         * overwritten for an existing creditor: repayments already moved
+         * them with journals, and an old file reset paid-down debt. */
+        const ex = existingMoney.get(matchedId);
+        const diffs: string[] = [];
+        if (ex && r.principalOriginal !== ex.original) diffs.push("pokok awal");
+        if (ex && outstanding !== ex.outstanding) diffs.push("sisa hutang");
+        if (ex && r.status && r.status !== ex.status) diffs.push("status");
+        if (diffs.length > 0) {
+          result.errors.push({
+            row: i + 1,
+            reason: `${r.fullName}: data diri diperbarui, tapi ${diffs.join(", ")} TIDAK diubah. Hutang hanya berubah lewat cicilan supaya tercatat di pembukuan.`,
+          });
+        }
         /* Sesi AE-178 — PARTIAL UPSERT: skip field null/optional supaya
          * re-upload tidak nimpa data existing dengan null. Field wajib
          * (fullName, principal, period, startDate) selalu di-update. */
         const vals: Partial<typeof creditors.$inferInsert> = {
           fullName: r.fullName,
-          principalOriginal: r.principalOriginal,
-          principalOutstanding: outstanding,
           interestRatePct: String(r.interestRatePct ?? 0),
           interestPeriod: r.interestPeriod ?? "monthly",
           startDate: r.startDate,
@@ -1450,7 +1474,6 @@ export async function bulkImportCreditors(
           vals.bankAccountHolderName = r.bankAccountHolderName;
         if (r.dueDate != null) vals.dueDate = r.dueDate;
         if (r.notes != null) vals.notes = r.notes;
-        if (r.status) vals.status = r.status;
         upsertTargets.push({
           rowIdx: i + 1,
           existingId: matchedId,
@@ -1608,7 +1631,7 @@ export async function bulkImportCreditors(
     }
   }
 
-  logAudit({
+  await logAudit({
     eventType: "creditor.import",
     userId: session.user.id,
     entityType: "creditor",

@@ -16,8 +16,9 @@ import {
   lockBankAccountAdvisory,
   lockInvestors,
   lockOutletDividenAdvisory,
+  claimRowStatus,
 } from "@/lib/db/locking";
-import { recordJournal } from "@/features/accounting/posting";
+import { counterLinesOf, recordJournal } from "@/features/accounting/posting";
 import { normalizeReceiptUrl } from "@/features/accounting/receipt-url";
 import { resolveBankCodeFromBankName } from "@/features/accounting/mapping/dividendWithdrawal";
 import {
@@ -224,7 +225,7 @@ export async function transferShareP2P(
       return stRow;
     });
 
-    logAudit({
+    await logAudit({
       eventType: "share_transaction.p2p_transfer",
       userId: session.user.id,
       entityType: "share_transaction",
@@ -413,7 +414,7 @@ export async function companyBuyback(
           sharePctDelta: deltaStr,
           amountIdr: v.amountIdr,
         },
-      });
+      }, { tx });
 
       /* Insert capital_movement (kind='company_buyback') for trail. */
       await tx.insert(capitalMovements).values({
@@ -447,7 +448,7 @@ export async function companyBuyback(
       return { ...stRow, journalEntryId: journalResult.entryId };
     });
 
-    logAudit({
+    await logAudit({
       eventType: "share_transaction.company_buyback",
       userId: session.user.id,
       entityType: "share_transaction",
@@ -528,6 +529,7 @@ export async function reverseShareTransaction(
 
   try {
     const result = await db.transaction(async (tx) => {
+      await claimRowStatus(tx, "share_transactions", st.id, "posted"); // AE-268: anti klik dobel
       await lockOutletDividenAdvisory(tx, session.user.outletId);
 
       if (st.kind === "p2p_transfer") {
@@ -601,7 +603,7 @@ export async function reverseShareTransaction(
               .join(" — ")
           : "(unknown bank)";
 
-        const reverseLines = mapShareBuybackReversal({
+        const reverseLines = (await counterLinesOf(st.journalEntryId, tx)) ?? mapShareBuybackReversal({
           amount: st.amountIdr,
           bankAccountCode,
           bankDestinationLabel: bankLabel,
@@ -622,7 +624,7 @@ export async function reverseShareTransaction(
             shareTransactionId: st.id,
             reversalReason: v.reason,
           },
-        });
+        }, { tx });
 
         /* Restore share. */
         await tx
@@ -648,7 +650,7 @@ export async function reverseShareTransaction(
       throw new Error(`UNSUPPORTED_KIND:${st.kind}`);
     });
 
-    logAudit({
+    await logAudit({
       eventType: "share_transaction.reverse",
       userId: session.user.id,
       entityType: "share_transaction",

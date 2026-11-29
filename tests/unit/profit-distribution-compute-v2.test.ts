@@ -356,3 +356,24 @@ describe("computeDistributionV2 — backward compat (V1 still works)", () => {
     expect(typeof mod.computeDistributionV2).toBe("function"); // V2
   });
 });
+
+/* Sesi AE-268 — tiny pool over equal pengelola must never go negative and
+ * must still sum exactly (largest-remainder split). */
+describe("computeDistributionV2 — pembulatan pool pengelola", () => {
+  it("pool kecil dibagi rata: tidak ada nilai minus, total pas", () => {
+    const result = computeDistributionV2({
+      netProfit: 3,
+      lossRate: 0,
+      capexRate: 0,
+      payoutRatio: 100,
+      investorPoolPct: 0,
+      investors: [],
+      pengelola: [1, 2, 3, 4, 5].map((n) => ({ id: `p${n}`, modalDisetor: 1_000_000 })),
+    });
+    const amounts = result.perPengelola.map((p) => p.amount);
+    expect(amounts.every((a) => a >= 0)).toBe(true);
+    expect(amounts.reduce((a, b) => a + b, 0)).toBe(result.pengelolaPoolAmount);
+    expect(result.pengelolaPoolAmount).toBe(3);
+  });
+});
+

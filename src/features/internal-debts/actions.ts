@@ -17,8 +17,9 @@ import { startOfWibDateUtc, todayWibIso } from "@/features/cash/helpers";
 import {
   lockBankAccountAdvisory,
   lockInternalDebtParty,
+  claimRowStatus,
 } from "@/lib/db/locking";
-import { recordJournal } from "@/features/accounting/posting";
+import { counterLinesOf, recordJournal } from "@/features/accounting/posting";
 import { normalizeReceiptUrl } from "@/features/accounting/receipt-url";
 import { resolveExpenseAccountCode } from "@/features/accounting/hooks";
 import {
@@ -200,7 +201,7 @@ export async function createInternalDebtParty(
       })
       .returning();
 
-    logAudit({
+    await logAudit({
       eventType: "internal_debt_party.create",
       userId: session.user.id,
       entityType: "internal_debt_party",
@@ -283,7 +284,7 @@ export async function updateInternalDebtParty(
       )
       .returning();
 
-    logAudit({
+    await logAudit({
       eventType: "internal_debt_party.update",
       userId: session.user.id,
       entityType: "internal_debt_party",
@@ -343,7 +344,7 @@ export async function deleteInternalDebtParty(
       ),
     );
 
-  logAudit({
+  await logAudit({
     eventType: "internal_debt_party.delete",
     userId: session.user.id,
     entityType: "internal_debt_party",
@@ -520,7 +521,7 @@ export async function postInternalDebtEntry(
           amount: v.amount,
           expenseId,
         },
-      });
+      }, { tx });
 
       /* Update party outstanding + link journal/expense ke entry. */
       await tx
@@ -540,7 +541,7 @@ export async function postInternalDebtEntry(
       return { entryId: entry.id, journalEntryId: journalResult.entryId };
     });
 
-    logAudit({
+    await logAudit({
       eventType: "internal_debt_entry.post",
       userId: session.user.id,
       entityType: "internal_debt_entry",
@@ -631,6 +632,7 @@ export async function reverseInternalDebtEntry(
 
   try {
     const result = await db.transaction(async (tx) => {
+      await claimRowStatus(tx, "internal_debt_entries", entry.id, "posted"); // AE-268: anti klik dobel
       await lockInternalDebtParty(tx, entry.partyId);
 
       /* Re-check outstanding post-lock. */
@@ -645,7 +647,7 @@ export async function reverseInternalDebtEntry(
         throw new Error("OUTSTANDING_INSUFFICIENT");
       }
 
-      const lines = mapInternalDebtEntryReversal({
+      const lines = (await counterLinesOf(entry.journalEntryId, tx)) ?? mapInternalDebtEntryReversal({
         amount: entry.amount,
         counterAccountCode,
         partyName: party.name,
@@ -667,7 +669,7 @@ export async function reverseInternalDebtEntry(
           originalAmount: entry.amount,
           kind: entry.kind,
         },
-      });
+      }, { tx });
 
       await tx
         .update(internalDebtParties)
@@ -709,7 +711,7 @@ export async function reverseInternalDebtEntry(
       return { journalEntryId: journalResult.entryId };
     });
 
-    logAudit({
+    await logAudit({
       eventType: "internal_debt_entry.reverse",
       userId: session.user.id,
       entityType: "internal_debt_entry",
@@ -853,7 +855,7 @@ export async function postInternalDebtRepayment(
           partyName: party.name,
           amount: v.amount,
         },
-      });
+      }, { tx });
 
       const newOutstanding = reP.totalOutstanding - v.amount;
       await tx
@@ -877,7 +879,7 @@ export async function postInternalDebtRepayment(
       };
     });
 
-    logAudit({
+    await logAudit({
       eventType: "internal_debt_repayment.post",
       userId: session.user.id,
       entityType: "internal_debt_repayment",
@@ -973,10 +975,11 @@ export async function reverseInternalDebtRepayment(
 
   try {
     const result = await db.transaction(async (tx) => {
+      await claimRowStatus(tx, "internal_debt_repayments", rp.id, "posted"); // AE-268: anti klik dobel
       await lockInternalDebtParty(tx, rp.partyId);
       await lockBankAccountAdvisory(tx, rp.bankAccountId);
 
-      const lines = mapInternalDebtRepaymentReversal({
+      const lines = (await counterLinesOf(rp.journalEntryId, tx)) ?? mapInternalDebtRepaymentReversal({
         amount: rp.amount,
         bankAccountCode,
         bankLabel,
@@ -998,7 +1001,7 @@ export async function reverseInternalDebtRepayment(
           reversalReason: v.reason,
           originalAmount: rp.amount,
         },
-      });
+      }, { tx });
 
       /* Restore outstanding. */
       await tx
@@ -1023,7 +1026,7 @@ export async function reverseInternalDebtRepayment(
       return { journalEntryId: journalResult.entryId };
     });
 
-    logAudit({
+    await logAudit({
       eventType: "internal_debt_repayment.reverse",
       userId: session.user.id,
       entityType: "internal_debt_repayment",

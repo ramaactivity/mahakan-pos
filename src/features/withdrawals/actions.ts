@@ -15,8 +15,9 @@ import { jakartaDateOf, todayJakarta } from "@/lib/tz";
 import {
   lockBankAccountAdvisory,
   lockInvestors,
+  claimRowStatus,
 } from "@/lib/db/locking";
-import { recordJournal } from "@/features/accounting/posting";
+import { counterLinesOf, recordJournal } from "@/features/accounting/posting";
 import {
   mapDividendWithdrawal,
   mapDividendWithdrawalReversal,
@@ -221,7 +222,7 @@ export async function postWithdrawal(
           investorName: inv.fullName,
           bankAccountId: v.bankAccountId,
         },
-      });
+      }, { tx });
 
       /* Insert capital_movements kind='dividend_withdrawal'. */
       const [movement] = await tx
@@ -259,7 +260,7 @@ export async function postWithdrawal(
       return { withdrawalId: wrRow.id, journalEntryId: journalResult.entryId };
     });
 
-    logAudit({
+    await logAudit({
       eventType: "withdrawal.post",
       userId: session.user.id,
       entityType: "withdrawal_request",
@@ -374,10 +375,11 @@ export async function reverseWithdrawal(
 
   try {
     const result = await db.transaction(async (tx) => {
+      await claimRowStatus(tx, "withdrawal_requests", wr.id, "posted"); // AE-268: anti klik dobel
       await lockInvestors(tx, [wr.investorId]);
       await lockBankAccountAdvisory(tx, wr.bankAccountId);
 
-      const lines = mapDividendWithdrawalReversal({
+      const lines = (await counterLinesOf(wr.journalEntryId, tx)) ?? mapDividendWithdrawalReversal({
         amount: wr.amount,
         bankAccountCode,
         bankDestinationLabel,
@@ -398,7 +400,7 @@ export async function reverseWithdrawal(
           reversalReason: v.reason,
           originalAmount: wr.amount,
         },
-      });
+      }, { tx });
 
       /* Insert reversal movement (kind='reversal'). */
       await tx.insert(capitalMovements).values({
@@ -447,7 +449,7 @@ export async function reverseWithdrawal(
       return { journalEntryId: journalResult.entryId };
     });
 
-    logAudit({
+    await logAudit({
       eventType: "withdrawal.reverse",
       userId: session.user.id,
       entityType: "withdrawal_request",

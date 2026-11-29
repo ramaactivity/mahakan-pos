@@ -515,7 +515,7 @@ export function CreditorImportWizard({ open, onClose, onImported }: Props) {
                 ℹ️ Bunga % auto-konversi dari format desimal Excel
               </p>
               <p className="mt-0.5">
-                Kolom Bunga % terdeteksi pakai format Excel "Percent" (underlying
+                Kolom Bunga % terdeteksi pakai format Excel &ldquo;Percent&rdquo; (underlying
                 value 0–1, mis. <code>0,18</code> ditampilkan <code>18%</code>).
                 Sistem otomatis mengalikan 100. Cek nilai bunga di tabel — kalau
                 sudah benar, lanjut import.
@@ -569,10 +569,12 @@ export function CreditorImportWizard({ open, onClose, onImported }: Props) {
                 />
                 <span>
                   <span className="block font-semibold text-neutral-900">
-                    Tambah / Update (Upsert)
+                    Tambah baru + perbarui data diri
                   </span>
                   <span className="mt-0.5 block text-[11px] text-neutral-600">
-                    Update sisa hutang, bunga, status, dll dari CSV.
+                    Kalau kreditur sudah ada, data diri, bunga, dan jatuh tempo
+                    diperbarui. Pokok, sisa hutang, dan status <strong>tidak
+                    diubah</strong> — hutang hanya berubah lewat cicilan.
                   </span>
                 </span>
               </label>

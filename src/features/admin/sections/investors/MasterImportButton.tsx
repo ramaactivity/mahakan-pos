@@ -203,11 +203,8 @@ export function MasterImportButton() {
     setResults(out);
     setImporting(false);
 
-    /* Invalidate semua. */
-    queryClient.invalidateQueries({ queryKey: ["admin", "investors"] });
-    queryClient.invalidateQueries({ queryKey: ["admin", "pengelola"] });
-    queryClient.invalidateQueries({ queryKey: ["admin", "creditors"] });
-    queryClient.invalidateQueries({ queryKey: ["admin", "withdrawals"] });
+    /* Sesi AE-268 — invalidate everything (tab keys differ from ["admin", …]). */
+    queryClient.invalidateQueries();
 
     const totalInserted = out.reduce((a, b) => a + b.inserted, 0);
     const totalUpdated = out.reduce((a, b) => a + b.updated, 0);

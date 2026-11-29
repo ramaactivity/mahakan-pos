@@ -572,7 +572,8 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
         open={importOpen}
         onClose={() => setImportOpen(false)}
         onImported={() => {
-          setImportOpen(false);
+          /* Sesi AE-268 — keep the wizard open so its result step (counts +
+           * per-row errors) is actually shown; investor/pengelola do the same. */
           refreshAll();
         }}
       />

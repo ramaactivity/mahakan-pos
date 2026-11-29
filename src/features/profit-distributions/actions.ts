@@ -14,7 +14,7 @@ import {
 import { auth, hasPermission } from "@/lib/auth";
 import { logAudit } from "@/lib/audit/logger";
 import { logAndSanitize } from "@/lib/server-error";
-import { lockInvestors, lockPengelola } from "@/lib/db/locking";
+import { lockInvestors, lockPengelola, claimRowStatus } from "@/lib/db/locking";
 import { getAccountBalances } from "@/features/accounting/queries";
 import { buildIncomeStatement } from "@/features/accounting/reports";
 import { recordJournal } from "@/features/accounting/posting";
@@ -429,7 +429,7 @@ export async function computeDistributionForPeriod(
 
     const { distId, wasRecompute } = txResult;
 
-    logAudit({
+    await logAudit({
       eventType: wasRecompute
         ? "distribution.recompute"
         : "distribution.compute",
@@ -520,6 +520,7 @@ export async function approveAndPostDistribution(
 
   try {
     const result = await db.transaction(async (tx) => {
+      await claimRowStatus(tx, "profit_distributions", id, "draft"); // AE-268: anti klik dobel
       /* Sesi AE-80 — Row locking: lock all investor + pengelola di lines
        * supaya concurrent withdrawal / reversal serialize correctly. */
       const investorIds = distFull.lines
@@ -530,6 +531,23 @@ export async function approveAndPostDistribution(
         .map((l) => l.holderId);
       await lockInvestors(tx, investorIds);
       await lockPengelola(tx, pengelolaIds);
+
+      /* Sesi AE-268 — the draft may be stale: a holder converted to creditor,
+       * bought back or deleted after it was computed must not be credited
+       * (that re-opened a settled holder's balance). Owner recomputes. */
+      const inactive = (holder: typeof investors | typeof pengelola) =>
+        sql`(${holder.status} <> 'active' OR ${holder.deletedAt} IS NOT NULL)`;
+      const staleNames = [
+        ...(investorIds.length
+          ? await tx.select({ n: investors.fullName }).from(investors).where(and(inArray(investors.id, investorIds), inactive(investors)))
+          : []),
+        ...(pengelolaIds.length
+          ? await tx.select({ n: pengelola.fullName }).from(pengelola).where(and(inArray(pengelola.id, pengelolaIds), inactive(pengelola)))
+          : []),
+      ].map((r) => r.n);
+      if (staleNames.length > 0) {
+        throw new Error(`HOLDER_INACTIVE:${staleNames.join(", ")}`);
+      }
 
       /* Sesi AE-80 — dispatch mapping v1 vs v2:
        *   V1: Dr 3201 / Cr 1101 (legacy, langsung kas keluar)
@@ -570,7 +588,7 @@ export async function approveAndPostDistribution(
           investorPool: distFull.investorPoolAmount,
           pengelolaPool: distFull.pengelolaPoolAmount,
         },
-      });
+      }, { tx });
 
       /* Step 2: bikin capital_movement per line (dividend_credit). */
       const movementValues = distFull.lines
@@ -667,7 +685,7 @@ export async function approveAndPostDistribution(
       return { journalEntryId: journalResult.entryId };
     });
 
-    logAudit({
+    await logAudit({
       eventType: "distribution.post",
       userId: session.user.id,
       entityType: "profit_distribution",
@@ -717,6 +735,13 @@ export async function approveAndPostDistribution(
     if (!final) return fail("DB_ERROR", "Failed to reload distribution");
     return ok(final);
   } catch (e) {
+    const msg = e instanceof Error ? e.message : "";
+    if (msg.startsWith("HOLDER_INACTIVE:")) {
+      return fail(
+        "STALE_DRAFT",
+        `Draf ini sudah basi: ${msg.slice(16)} tidak aktif lagi. Hitung ulang distribusinya dulu, baru setujui.`,
+      );
+    }
     return fail(
       "DB_ERROR",
       logAndSanitize(e, "distribution.approve", "Operasi database gagal"),
@@ -770,7 +795,7 @@ export async function cancelDistribution(
       ),
     );
 
-  logAudit({
+  await logAudit({
     eventType: "distribution.cancel",
     userId: session.user.id,
     entityType: "profit_distribution",
@@ -926,6 +951,7 @@ export async function reverseDistribution(
 
   try {
     const result = await db.transaction(async (tx) => {
+      await claimRowStatus(tx, "profit_distributions", id, "posted"); // AE-268: anti klik dobel
       /* Lock all holders di lines. */
       const investorIds = distFull.lines
         .filter((l) => l.holderType === "investor" && l.amountRupiah > 0)
@@ -998,7 +1024,7 @@ export async function reverseDistribution(
           investorPool: distFull.investorPoolAmount,
           pengelolaPool: distFull.pengelolaPoolAmount,
         },
-      });
+      }, { tx });
 
       /* Insert reversal capital_movements per line. Parent link ke
        * original capitalMovementId untuk audit trail chain. */
@@ -1091,7 +1117,7 @@ export async function reverseDistribution(
       return { journalEntryId: journalResult.entryId };
     });
 
-    logAudit({
+    await logAudit({
       eventType: "distribution.reverse",
       userId: session.user.id,
       entityType: "profit_distribution",

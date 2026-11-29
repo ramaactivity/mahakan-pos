@@ -83,6 +83,12 @@ export function logAndSanitize(
       return `Periode ${bulan} ${m[1]} sudah ditutup buku. Buka kembali periodenya di Akuntansi → Periode, lalu ulangi.`;
     }
   }
+  if (e instanceof Error && e.message === "JOURNAL_ALREADY_REVERSED") {
+    return "Jurnal transaksi ini sudah dibatalkan lewat menu Akuntansi → Jurnal, jadi tidak bisa dibatalkan lagi dari sini (uangnya akan terhitung kembali dua kali). Hubungi akuntan untuk merapikan.";
+  }
+  if (e instanceof Error && e.message === "ALREADY_PROCESSED") {
+    return "Transaksi ini sudah diproses (kemungkinan terklik dua kali). Muat ulang halaman untuk melihat hasilnya.";
+  }
   if (looksLikeDbError(e)) return fallback;
   if (e instanceof Error) {
     const msg = e.message;

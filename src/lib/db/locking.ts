@@ -159,3 +159,32 @@ export async function lockOutletDividenAdvisory(
     sql`select pg_advisory_xact_lock(hashtext(${`dividen-${outletId}`}))`,
   );
 }
+
+/** Tables whose rows go draft/posted → posted/reversed through an action. */
+type ClaimTable =
+  | "profit_distributions"
+  | "creditor_repayments"
+  | "internal_debt_entries"
+  | "internal_debt_repayments"
+  | "share_transactions"
+  | "withdrawal_requests";
+
+/**
+ * Sesi AE-268 — lock the row and re-check its status INSIDE the transaction.
+ * The status check before db.transaction let two clicks (or two tabs) both
+ * pass: the second waited on a holder lock, then ran anyway → dividend
+ * credited twice, or a reversal restoring the balance twice. With FOR UPDATE
+ * the second request waits for the first to commit, then sees the new status
+ * and throws ALREADY_PROCESSED (translated in logAndSanitize).
+ */
+export async function claimRowStatus(
+  tx: TxLike,
+  table: ClaimTable,
+  id: string,
+  expected: "draft" | "posted",
+): Promise<void> {
+  const res = (await tx.execute(
+    sql`select status from ${sql.identifier(table)} where id = ${id} for update`,
+  )) as unknown as { rows: Array<{ status: string }> };
+  if (res.rows[0]?.status !== expected) throw new Error("ALREADY_PROCESSED");
+}
