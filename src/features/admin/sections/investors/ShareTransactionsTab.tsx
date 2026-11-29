@@ -91,7 +91,7 @@ export function ShareTransactionsTab({ canManage }: ShareTransactionsTabProps) {
   async function handleReverseSubmit() {
     if (submitting || !reverseTarget) return;
     if (reverseReason.trim().length < 5) {
-      toast.error("Alasan min 5 char");
+      toast.error("Tulis alasan pembatalan, minimal 5 huruf");
       return;
     }
     setSubmitting(true);
@@ -104,7 +104,7 @@ export function ShareTransactionsTab({ canManage }: ShareTransactionsTabProps) {
       toast.error(res.error.message);
       return;
     }
-    toast.success("Mutasi saham di-reverse");
+    toast.success("Mutasi saham dibatalkan, saham kembali ke posisi semula");
     setReverseTarget(null);
     setReverseReason("");
     refreshAll();
@@ -113,13 +113,13 @@ export function ShareTransactionsTab({ canManage }: ShareTransactionsTabProps) {
   function kindLabel(k: string) {
     switch (k) {
       case "p2p_transfer":
-        return "P2P Transfer";
+        return "Pindah antar investor";
       case "company_buyback":
-        return "Company Buyback";
+        return "Dibeli kembali usaha";
       case "top_up":
         return "Top Up Modal";
       case "initial":
-        return "Initial Deposit";
+        return "Setoran awal";
       default:
         return k;
     }
@@ -151,21 +151,21 @@ export function ShareTransactionsTab({ canManage }: ShareTransactionsTabProps) {
                   isBalanced ? "text-success-700" : "text-warning-700",
                 )}
               >
-                Total Share Investor Aktif:{" "}
+                Total saham investor aktif:{" "}
                 <span className="font-mono">{totalShare.toFixed(4)}%</span>
               </p>
               {!isBalanced ? (
                 <Badge variant="warning">
-                  ⚠ {treasuryShare.toFixed(4)}% treasury
+                  Sisa {treasuryShare.toFixed(4)}% milik usaha
                 </Badge>
               ) : (
-                <Badge variant="success">✓ Balanced 100%</Badge>
+                <Badge variant="success">Pas 100%</Badge>
               )}
             </div>
             <p className="mt-1 text-[11px] text-neutral-600">
               {isBalanced
-                ? "Semua share investor sum 100%. Distribusi v2 langsung dialokasikan ke investor pool tanpa treasury hold."
-                : `Sisa ${treasuryShare.toFixed(4)}% di-treat sebagai "company hold" (treasury). Compute v2 alokasi sisa% ke pengelola_pool.`}
+                ? "Saham semua investor aktif berjumlah 100%, jadi seluruh bagian investor dibagi ke mereka."
+                : `Sisa ${treasuryShare.toFixed(4)}% belum dimiliki investor mana pun dan dianggap milik usaha. Saat bagi hasil dihitung, bagian dari sisa ini masuk ke pengelola.`}
             </p>
           </div>
         </div>
@@ -176,19 +176,19 @@ export function ShareTransactionsTab({ canManage }: ShareTransactionsTabProps) {
         {canManage ? (
           <>
             <Button onClick={() => setShowTransfer(true)}>
-              <ArrowRightLeft className="size-4" aria-hidden /> P2P Transfer
+              <ArrowRightLeft className="size-4" aria-hidden /> Pindah Saham
             </Button>
             <Button
               variant="outline"
               onClick={() => setShowBuyback(true)}
             >
-              <Building2 className="size-4" aria-hidden /> Company Buyback
+              <Building2 className="size-4" aria-hidden /> Beli Kembali Saham
             </Button>
           </>
         ) : null}
         <div className="flex-1" />
         <Button variant="ghost" onClick={refreshAll}>
-          <RefreshCw className="size-4" aria-hidden /> Refresh
+          <RefreshCw className="size-4" aria-hidden /> Muat ulang
         </Button>
       </div>
 
@@ -197,7 +197,7 @@ export function ShareTransactionsTab({ canManage }: ShareTransactionsTabProps) {
         <CardContent className="p-0">
           <div className="border-b border-neutral-200 px-4 py-3">
             <h3 className="text-sm font-semibold text-neutral-900">
-              Share % per Investor Aktif
+              % Saham per Investor Aktif
             </h3>
           </div>
           {investorsQuery.isLoading ? (
@@ -205,6 +205,13 @@ export function ShareTransactionsTab({ canManage }: ShareTransactionsTabProps) {
               <Skeleton className="h-8 w-full" />
               <Skeleton className="h-8 w-full" />
             </div>
+          ) : investorsQuery.isError ? (
+            <Card className="m-4 border-danger-300 bg-danger-50/40 p-3 text-sm text-danger-700">
+              Data investor gagal dimuat:{" "}
+              {investorsQuery.error instanceof Error
+                ? investorsQuery.error.message
+                : String(investorsQuery.error)}
+            </Card>
           ) : investors.length === 0 ? (
             <EmptyCard
               icon={PieChart}
@@ -217,7 +224,7 @@ export function ShareTransactionsTab({ canManage }: ShareTransactionsTabProps) {
                   <tr>
                     <th className="px-3 py-2 text-left">Investor</th>
                     <th className="px-3 py-2 text-right">Modal Disetor</th>
-                    <th className="px-3 py-2 text-right">Share %</th>
+                    <th className="px-3 py-2 text-right">% Saham</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
@@ -243,8 +250,8 @@ export function ShareTransactionsTab({ canManage }: ShareTransactionsTabProps) {
                         colSpan={3}
                         className="px-3 py-2 text-center text-[11px] text-neutral-500"
                       >
-                        … {investors.length - 30} investor lainnya (lihat tab
-                        Investor untuk full list)
+                        … {investors.length - 30} investor lainnya (daftar
+                        lengkap di tab Investor)
                       </td>
                     </tr>
                   ) : null}
@@ -265,9 +272,9 @@ export function ShareTransactionsTab({ canManage }: ShareTransactionsTabProps) {
               </h3>
               {canManage ? (
                 <p className="text-[11px] text-neutral-500">
-                  <strong>Tidak bisa dihapus</strong> demi audit trail. Salah
-                  input? Klik <strong>Reverse</strong> untuk balikkan share
-                  ke posisi semula.
+                  <strong>Tidak bisa dihapus</strong> supaya riwayatnya utuh.
+                  Salah catat? Tekan <strong>Batalkan</strong> untuk
+                  mengembalikan saham ke posisi semula.
                 </p>
               ) : null}
             </div>
@@ -276,11 +283,18 @@ export function ShareTransactionsTab({ canManage }: ShareTransactionsTabProps) {
             <div className="space-y-1 p-4">
               <Skeleton className="h-8 w-full" />
             </div>
+          ) : txQuery.isError ? (
+            <Card className="m-4 border-danger-300 bg-danger-50/40 p-3 text-sm text-danger-700">
+              Riwayat mutasi saham gagal dimuat:{" "}
+              {txQuery.error instanceof Error
+                ? txQuery.error.message
+                : String(txQuery.error)}
+            </Card>
           ) : transactions.length === 0 ? (
             <EmptyCard
               icon={ArrowRightLeft}
               title="Belum ada mutasi saham"
-              description="P2P transfer, buyback, top-up, atau initial deposit akan muncul di sini."
+              description="Pindah saham antar investor, pembelian kembali, tambah modal, dan setoran awal akan muncul di sini."
             />
           ) : (
             <div className="overflow-x-auto">
@@ -290,7 +304,7 @@ export function ShareTransactionsTab({ canManage }: ShareTransactionsTabProps) {
                     <th className="px-3 py-2 text-left">Tanggal</th>
                     <th className="px-3 py-2 text-left">Jenis</th>
                     <th className="px-3 py-2 text-left">Dari → Ke</th>
-                    <th className="px-3 py-2 text-right">Share %</th>
+                    <th className="px-3 py-2 text-right">% Saham</th>
                     <th className="px-3 py-2 text-right">Nominal</th>
                     {/* Sesi AE-208 — bukti transfer buyback. */}
                     <th className="px-3 py-2 text-left">Bukti</th>
@@ -341,7 +355,7 @@ export function ShareTransactionsTab({ canManage }: ShareTransactionsTabProps) {
                             t.status === "posted" ? "success" : "neutral"
                           }
                         >
-                          {t.status === "posted" ? "Posted ✓" : "Reversed ↺"}
+                          {t.status === "posted" ? "Tercatat" : "Dibatalkan"}
                         </Badge>
                       </td>
                       {canManage ? (
@@ -352,14 +366,14 @@ export function ShareTransactionsTab({ canManage }: ShareTransactionsTabProps) {
                               variant="outline"
                               onClick={() => setReverseTarget(t)}
                               className="text-danger-600 hover:bg-danger-50"
-                              title="Balikkan share ke posisi semula"
+                              title="Kembalikan saham ke posisi semula"
                             >
                               <RotateCcw className="size-3" />
-                              Reverse
+                              Batalkan
                             </Button>
                           ) : (
                             <span className="text-[11px] text-neutral-400">
-                              Sudah di-reverse
+                              Sudah dibatalkan
                             </span>
                           )}
                         </td>
@@ -398,7 +412,7 @@ export function ShareTransactionsTab({ canManage }: ShareTransactionsTabProps) {
           setReverseTarget(null);
           setReverseReason("");
         }}
-        title="Reverse Mutasi Saham?"
+        title="Batalkan mutasi saham ini?"
         description={
           reverseTarget
             ? `${kindLabel(reverseTarget.kind)} — ${Number(reverseTarget.sharePctDelta).toFixed(4)}%`
@@ -422,7 +436,7 @@ export function ShareTransactionsTab({ canManage }: ShareTransactionsTabProps) {
               loading={submitting}
               className="bg-danger-600 hover:bg-danger-700"
             >
-              Reverse
+              Batalkan Mutasi
             </Button>
           </>
         }
@@ -430,11 +444,11 @@ export function ShareTransactionsTab({ canManage }: ShareTransactionsTabProps) {
         <div className="space-y-3">
           <p className="text-xs text-neutral-700">
             {reverseTarget?.kind === "p2p_transfer"
-              ? "Share akan di-swap kembali (from ← to). Tidak ada jurnal."
-              : "Jurnal pembalik akan di-post. Share dikembalikan ke investor."}
+              ? "Saham dikembalikan dari penerima ke pemilik semula. Tidak ada uang yang dicatat."
+              : "Saham dikembalikan ke investor dan pembukuannya dibalik otomatis."}
           </p>
           <Input
-            label="Alasan reverse"
+            label="Alasan pembatalan"
             value={reverseReason}
             onChange={(e) => setReverseReason(e.target.value)}
             placeholder="mis. salah investor"

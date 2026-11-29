@@ -33,6 +33,7 @@ import {
 import { listPengelola } from "@/features/pengelola";
 import { formatRupiah, parseRupiah } from "@/lib/format";
 import { todayJakarta } from "@/lib/tz";
+import { INTEREST_PERIOD_LABEL } from "./labels";
 
 /**
  * Sesi AE-80 — Modal cicilan kreditur.
@@ -61,12 +62,6 @@ interface CreditorRepaymentModalProps {
 }
 
 const today = () => todayJakarta();
-
-const INTEREST_PERIOD_LABEL: Record<string, string> = {
-  monthly: "per bulan",
-  yearly: "per tahun",
-  flat: "sekali",
-};
 
 interface PengelolaOption {
   id: string;

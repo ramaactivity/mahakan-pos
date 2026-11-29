@@ -106,7 +106,7 @@ export function BalancesTab({ canManage }: BalancesTabProps) {
   async function handleReverseSubmit() {
     if (submitting || !reverseTarget) return;
     if (reverseReason.trim().length < 5) {
-      toast.error("Alasan reverse minimal 5 karakter");
+      toast.error("Tulis alasan pembatalan, minimal 5 huruf");
       return;
     }
     setSubmitting(true);
@@ -120,7 +120,7 @@ export function BalancesTab({ canManage }: BalancesTabProps) {
       return;
     }
     toast.success(
-      `Pencairan ${reverseTarget.investorName} di-reverse, saldo dikembalikan`,
+      `Pencairan ${reverseTarget.investorName} dibatalkan, saldo bagi hasil dikembalikan`,
     );
     setReverseTarget(null);
     setReverseReason("");
@@ -136,15 +136,15 @@ export function BalancesTab({ canManage }: BalancesTabProps) {
             <Wallet className="size-5 text-mahakan-green-700 mt-0.5" />
             <div>
               <p className="text-xs uppercase tracking-wide text-neutral-500">
-                Total Saldo Dividen
+                Total Saldo Bagi Hasil
               </p>
-              <p className="text-xl font-bold text-mahakan-green-900 font-mono">
+              <div className="text-xl font-bold text-mahakan-green-900 font-mono tabular-nums">
                 {investorsQuery.isLoading ? (
                   <Skeleton className="h-7 w-32" />
                 ) : (
                   formatRupiah(totalBalance)
                 )}
-              </p>
+              </div>
               <p className="text-[11px] text-neutral-600">
                 {investors.length} investor aktif
               </p>
@@ -156,15 +156,15 @@ export function BalancesTab({ canManage }: BalancesTabProps) {
             <Banknote className="size-5 text-success-700 mt-0.5" />
             <div>
               <p className="text-xs uppercase tracking-wide text-neutral-500">
-                Eligible Pencairan
+                Bisa Dicairkan
               </p>
-              <p className="text-xl font-bold text-neutral-900">
+              <div className="text-xl font-bold text-neutral-900 tabular-nums">
                 {investorsQuery.isLoading ? (
                   <Skeleton className="h-7 w-16" />
                 ) : (
                   `${eligibleCount} orang`
                 )}
-              </p>
+              </div>
               <p className="text-[11px] text-neutral-600">
                 Saldo ≥ {formatRupiah(MIN_WITHDRAWAL)}
               </p>
@@ -178,19 +178,19 @@ export function BalancesTab({ canManage }: BalancesTabProps) {
               <p className="text-xs uppercase tracking-wide text-neutral-500">
                 Riwayat Pencairan
               </p>
-              <p className="text-xl font-bold text-neutral-900">
+              <div className="text-xl font-bold text-neutral-900 tabular-nums">
                 {withdrawalsQuery.isLoading ? (
                   <Skeleton className="h-7 w-12" />
                 ) : (
                   `${withdrawals.length} transaksi`
                 )}
-              </p>
+              </div>
               <Button
                 variant="ghost"
                 onClick={refreshAll}
                 className="mt-1 h-auto p-0 text-[11px] text-mahakan-green-700"
               >
-                <RefreshCw className="size-3" aria-hidden /> Refresh
+                <RefreshCw className="size-3" aria-hidden /> Muat ulang
               </Button>
             </div>
           </div>
@@ -202,11 +202,11 @@ export function BalancesTab({ canManage }: BalancesTabProps) {
         <CardContent className="p-0">
           <div className="border-b border-neutral-200 px-4 py-3">
             <h3 className="text-sm font-semibold text-neutral-900">
-              Saldo Dividen per Investor
+              Saldo Bagi Hasil per Investor
             </h3>
             <p className="text-[11px] text-neutral-600">
-              Diurutkan saldo terbesar. Klik "Tarik" untuk pencairan ke
-              rekening bank investor.
+              Diurutkan dari saldo terbesar. Tekan <strong>Tarik</strong>{" "}
+              untuk mencairkan ke rekening investor.
             </p>
           </div>
           {investorsQuery.isLoading ? (
@@ -228,7 +228,7 @@ export function BalancesTab({ canManage }: BalancesTabProps) {
             <EmptyCard
               icon={Wallet}
               title="Belum ada investor aktif"
-              description="Tambah investor di Tab Investor dulu."
+              description="Tambahkan investor dulu di tab Investor."
             />
           ) : (
             <div className="overflow-x-auto">
@@ -237,8 +237,8 @@ export function BalancesTab({ canManage }: BalancesTabProps) {
                   <tr>
                     <th className="px-3 py-2 text-left">Investor</th>
                     <th className="px-3 py-2 text-right">Modal Disetor</th>
-                    <th className="px-3 py-2 text-right">Share %</th>
-                    <th className="px-3 py-2 text-right">Saldo Dividen</th>
+                    <th className="px-3 py-2 text-right">% Saham</th>
+                    <th className="px-3 py-2 text-right">Saldo Bagi Hasil</th>
                     {canManage ? (
                       <th className="px-3 py-2 text-right">Aksi</th>
                     ) : null}
@@ -268,7 +268,7 @@ export function BalancesTab({ canManage }: BalancesTabProps) {
                               </div>
                             ) : (
                               <div className="text-[11px] text-warning-700">
-                                ⚠ Bank belum di-set
+                                Rekening belum diisi
                               </div>
                             )}
                           </td>
@@ -337,11 +337,18 @@ export function BalancesTab({ canManage }: BalancesTabProps) {
               <Skeleton className="h-8 w-full" />
               <Skeleton className="h-8 w-full" />
             </div>
+          ) : withdrawalsQuery.isError ? (
+            <Card className="m-4 border-danger-300 bg-danger-50/40 p-3 text-sm text-danger-700">
+              Riwayat pencairan gagal dimuat:{" "}
+              {withdrawalsQuery.error instanceof Error
+                ? withdrawalsQuery.error.message
+                : String(withdrawalsQuery.error)}
+            </Card>
           ) : withdrawals.length === 0 ? (
             <EmptyCard
               icon={Clock}
               title="Belum ada pencairan"
-              description="Pencairan pertama akan muncul di sini setelah owner trigger via tombol Tarik."
+              description="Pencairan muncul di sini setelah ditarik lewat tombol Tarik."
             />
           ) : (
             <div className="overflow-x-auto">
@@ -385,7 +392,7 @@ export function BalancesTab({ canManage }: BalancesTabProps) {
                             w.status === "posted" ? "success" : "neutral"
                           }
                         >
-                          {w.status === "posted" ? "Posted ✓" : "Reversed ↺"}
+                          {w.status === "posted" ? "Tercatat" : "Dibatalkan"}
                         </Badge>
                         {w.status === "reversed" && w.reversalReason ? (
                           <div className="mt-0.5 text-[10px] text-neutral-500">
@@ -401,7 +408,7 @@ export function BalancesTab({ canManage }: BalancesTabProps) {
                               variant="ghost"
                               onClick={() => setReverseTarget(w)}
                               className="text-danger-600 hover:bg-danger-50"
-                              title="Reverse withdrawal"
+                              title="Batalkan pencairan"
                             >
                               <RotateCcw className="size-3" aria-hidden />
                             </Button>
@@ -439,7 +446,7 @@ export function BalancesTab({ canManage }: BalancesTabProps) {
           setReverseTarget(null);
           setReverseReason("");
         }}
-        title="Reverse Pencairan?"
+        title="Batalkan pencairan ini?"
         description={
           reverseTarget
             ? `${reverseTarget.investorName} — ${formatRupiah(reverseTarget.amount)}`
@@ -463,7 +470,7 @@ export function BalancesTab({ canManage }: BalancesTabProps) {
               loading={submitting}
               className="bg-danger-600 hover:bg-danger-700"
             >
-              Reverse Pencairan
+              Batalkan Pencairan
             </Button>
           </>
         }
@@ -471,11 +478,12 @@ export function BalancesTab({ canManage }: BalancesTabProps) {
         <div className="space-y-3">
           <div className="rounded-md border border-warning-300 bg-warning-50 p-2 text-xs text-warning-700">
             <AlertTriangle className="mr-1 inline size-3" />
-            Jurnal pembalik akan di-post (Dr Bank / Cr 2160). Saldo dividen
-            investor akan dikembalikan ke balance sebelumnya.
+            Uang dianggap kembali ke rekening dan saldo bagi hasil investor
+            dikembalikan seperti sebelum pencairan. Pembukuannya dibalik
+            otomatis.
           </div>
           <Input
-            label="Alasan reverse (min 5 char)"
+            label="Alasan pembatalan (minimal 5 huruf)"
             value={reverseReason}
             onChange={(e) => setReverseReason(e.target.value)}
             placeholder="mis. salah investor"

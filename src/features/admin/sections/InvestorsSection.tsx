@@ -137,8 +137,8 @@ export function InvestorsSection({ viewerRole }: InvestorsSectionProps) {
             Modal & Dividen
           </h1>
           <p className="text-sm text-neutral-700">
-            Investor + Pengelola Mahakan Coffee. Profit-share bulanan dari Net
-            Profit ledger.
+            Investor, pengelola, dan kreditur Mahakan Coffee. Bagi hasil
+            dihitung tiap bulan dari laba bersih di pembukuan.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -336,9 +336,9 @@ function InvestorsTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
         />
         <StatTile
           icon={TrendingUp}
-          label="Dividen YTD"
+          label="Bagi Hasil Tahun Ini"
           value={formatRupiah(totalDividendYtd)}
-          sub="Total dibayar"
+          sub="Total dibagikan ke investor"
         />
         <StatTile
           icon={ListChecks}
@@ -378,7 +378,7 @@ function InvestorsTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
         {canManage ? (
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setImportOpen(true)}>
-              <Upload className="mr-1.5 size-4" /> Import CSV
+              <Upload className="mr-1.5 size-4" /> Impor File
             </Button>
             <Button onClick={() => setCreateOpen(true)}>
               <Plus className="mr-1.5 size-4" /> Tambah
@@ -395,12 +395,12 @@ function InvestorsTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
          * server action throw. Plus tombol Retry untuk manual refetch. */
         <div className="rounded-lg border border-danger-300 bg-danger-50 p-6 text-center">
           <p className="text-sm font-semibold text-danger-700">
-            Gagal load data investor
+            Data investor gagal dimuat
           </p>
           <p className="mt-1 text-xs text-danger-600">
             {investorsQuery.error instanceof Error
               ? investorsQuery.error.message
-              : "Unknown error"}
+              : "Periksa koneksi internet, lalu coba lagi."}
           </p>
           <Button
             variant="outline"
@@ -408,7 +408,7 @@ function InvestorsTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
             className="mt-3"
             onClick={() => void investorsQuery.refetch()}
           >
-            Coba Lagi
+            Coba lagi
           </Button>
         </div>
       ) : investors.length === 0 ? (
@@ -553,9 +553,9 @@ function PengelolaTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
         />
         <StatTile
           icon={TrendingUp}
-          label="Dividen YTD (65% Pool)"
+          label="Bagi Hasil Tahun Ini"
           value={formatRupiah(totalDividendYtd)}
-          sub="Total dibagi ke pengelola"
+          sub="Total dibagikan ke pengelola"
         />
         <div className="flex items-end justify-end gap-2">
           {canManage ? (
@@ -563,9 +563,9 @@ function PengelolaTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
               <Button
                 variant="outline"
                 onClick={() => setImportOpen(true)}
-                title="Import dari CSV"
+                title="Impor data pengelola dari file CSV"
               >
-                <Upload className="mr-1.5 size-4" /> Import CSV
+                <Upload className="mr-1.5 size-4" /> Impor File
               </Button>
               <Button onClick={() => setCreateOpen(true)}>
                 <Plus className="mr-1.5 size-4" /> Tambah Pengelola
@@ -577,11 +577,17 @@ function PengelolaTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
 
       {pengelolaQuery.isLoading ? (
         <Skeleton className="h-48 w-full" />
+      ) : pengelolaQuery.isError ? (
+        <LoadError
+          what="Data pengelola"
+          error={pengelolaQuery.error}
+          onRetry={() => void pengelolaQuery.refetch()}
+        />
       ) : pengelolaList.length === 0 ? (
         <EmptyCard
           icon={Banknote}
           title="Belum ada pengelola"
-          description="Tambah 5 manager Mahakan: Anisa Amalia, Intan Nabila, Muhamad Bayu Kurnia, Muhaman Sekal Maulidan, Muhamad Ramadan Saputra."
+          description="Tambahkan lewat tombol Tambah Pengelola, atau impor dari file."
         />
       ) : (
         <div className="overflow-x-auto rounded-lg border border-neutral-200 bg-white shadow-sm">
@@ -592,9 +598,9 @@ function PengelolaTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
                 <th className="px-3 py-2.5 text-right font-semibold">
                   Modal
                 </th>
-                <th className="px-3 py-2.5 font-semibold">% Pool Share</th>
+                <th className="px-3 py-2.5 font-semibold">Porsi Bagian Pengelola</th>
                 <th className="px-3 py-2.5 text-right font-semibold">
-                  Dividen YTD
+                  Bagi Hasil Tahun Ini
                 </th>
                 <th className="px-3 py-2.5 font-semibold">Status</th>
                 <th className="px-3 py-2.5 text-right font-semibold">Aksi</th>
@@ -697,7 +703,7 @@ function DistributionTab({
       return;
     }
     toast.success(
-      `Distribusi ${MONTH_LABELS_ID[month - 1]} ${year} di-compute (status draft)`,
+      `Bagi hasil ${MONTH_LABELS_ID[month - 1]} ${year} sudah dihitung — periksa lalu setujui`,
     );
     qc.invalidateQueries({ queryKey: ["distributions"] });
     setPreviewId(res.data.id);
@@ -714,7 +720,7 @@ function DistributionTab({
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <PlayCircle className="size-5 text-mahakan-green-700" />
-            Hitung Distribusi Bulanan
+            Hitung Bagi Hasil Bulanan
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -747,13 +753,14 @@ function DistributionTab({
               disabled={!canCompute}
             >
               <PlayCircle className="mr-1.5 size-4" />
-              Hitung Bulan Ini (draft)
+              Hitung Bagi Hasil
             </Button>
           </div>
           <p className="rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900">
-            💡 Server fetch Net Profit dari Income Statement + compute per
-            holder. Owner verify per-baris lalu Approve & Post → jurnal
-            otomatis ter-create + email statement dikirim ke 115 holder.
+            Laba bersih bulan terpilih diambil dari Laporan Laba Rugi, lalu
+            dibagi ke tiap investor dan pengelola. Periksa tiap baris, lalu
+            tekan Setujui &amp; Catat: jurnal dibuat otomatis dan rincian bagi
+            hasil dikirim lewat email ke setiap penerima.
           </p>
         </CardContent>
       </Card>
@@ -761,24 +768,30 @@ function DistributionTab({
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-2">
           <div>
-            <CardTitle>Distribusi Tercatat</CardTitle>
+            <CardTitle>Riwayat Bagi Hasil</CardTitle>
             <p className="mt-1 text-xs text-neutral-600">
-              {distributions.length} distribusi · klik baris untuk detail
+              {distributions.length} bulan · klik baris untuk rincian
             </p>
           </div>
           <Badge variant="neutral">
             {distributions.filter((d) => d.status === "posted").length}{" "}
-            posted
+            tercatat
           </Badge>
         </CardHeader>
         <CardContent>
           {distributionsQuery.isLoading ? (
             <Skeleton className="h-32 w-full" />
+          ) : distributionsQuery.isError ? (
+            <LoadError
+              what="Riwayat bagi hasil"
+              error={distributionsQuery.error}
+              onRetry={() => void distributionsQuery.refetch()}
+            />
           ) : distributions.length === 0 ? (
             <EmptyCard
               icon={PlayCircle}
-              title="Belum ada distribusi"
-              description="Pilih tahun + bulan di atas, klik 'Hitung Bulan Ini' — server hitung otomatis dari Net Profit Income Statement."
+              title="Belum ada bagi hasil yang dihitung"
+              description="Pilih tahun dan bulan di atas, lalu tekan Hitung Bagi Hasil."
             />
           ) : (
             <div className="overflow-x-auto rounded-lg border border-neutral-200 bg-white shadow-sm">
@@ -787,16 +800,16 @@ function DistributionTab({
                   <tr>
                     <th className="px-3 py-2.5 font-semibold">Periode</th>
                     <th className="px-3 py-2.5 text-right font-semibold">
-                      Net Profit
+                      Laba Bersih
                     </th>
                     <th className="px-3 py-2.5 text-right font-semibold">
                       Bagi Hasil
                     </th>
                     <th className="px-3 py-2.5 text-right font-semibold">
-                      Pool Investor
+                      Bagian Investor
                     </th>
                     <th className="px-3 py-2.5 text-right font-semibold">
-                      Pool Pengelola
+                      Bagian Pengelola
                     </th>
                     <th className="px-3 py-2.5 font-semibold">Status</th>
                     <th className="px-3 py-2.5 text-right font-semibold">
@@ -838,11 +851,11 @@ function DistributionRow({
   onView: () => void;
 }) {
   const statusLabel: Record<typeof dist.status, string> = {
-    draft: "Draft",
-    approved: "Approved",
-    posted: "Posted ✓",
-    cancelled: "Cancelled",
-    reversed: "Reversed ↺",
+    draft: "Draf",
+    approved: "Disetujui",
+    posted: "Tercatat",
+    cancelled: "Dibatalkan",
+    reversed: "Ditarik kembali",
   };
   return (
     <tr
@@ -888,7 +901,7 @@ function DistributionRow({
             onView();
           }}
         >
-          Detail <ChevronRight className="ml-1 size-3.5" />
+          Rincian <ChevronRight className="ml-1 size-3.5" />
         </Button>
       </td>
     </tr>
@@ -1025,7 +1038,7 @@ const InvestorRow = memo(function InvestorRow({
               variant="ghost"
               size="sm"
               onClick={() => onEdit(toInvestorWithStats(inv))}
-              title="Edit"
+              title="Ubah"
             >
               <Pencil className="size-3.5" />
             </Button>
@@ -1104,10 +1117,10 @@ function VirtualInvestorList({
           Modal
         </div>
         <div role="columnheader" className="px-3 py-2.5">
-          % Share
+          % Saham
         </div>
         <div role="columnheader" className="px-3 py-2.5 text-right">
-          Dividen YTD
+          Bagi Hasil Tahun Ini
         </div>
         <div role="columnheader" className="px-3 py-2.5">
           Status
@@ -1232,7 +1245,7 @@ const PengelolaRow = memo(function PengelolaRow({
               variant="ghost"
               size="sm"
               onClick={() => onEdit(p)}
-              title="Edit"
+              title="Ubah"
             >
               <Pencil className="size-3.5" />
             </Button>
@@ -1253,6 +1266,30 @@ const PengelolaRow = memo(function PengelolaRow({
     </tr>
   );
 });
+
+/** Sesi AE-268 — jujur saat gagal: jangan tampilkan "Belum ada …" kalau
+ * sebenarnya datanya tidak terbaca. */
+function LoadError({
+  what,
+  error,
+  onRetry,
+}: {
+  what: string;
+  error: unknown;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="rounded-lg border border-danger-300 bg-danger-50 p-6 text-center">
+      <p className="text-sm font-semibold text-danger-700">{what} gagal dimuat</p>
+      <p className="mt-1 text-xs text-danger-600">
+        {error instanceof Error ? error.message : "Periksa koneksi internet, lalu coba lagi."}
+      </p>
+      <Button variant="outline" size="sm" className="mt-3" onClick={onRetry}>
+        Coba lagi
+      </Button>
+    </div>
+  );
+}
 
 function StatusBadge({ status }: { status: string }) {
   if (status === "active")

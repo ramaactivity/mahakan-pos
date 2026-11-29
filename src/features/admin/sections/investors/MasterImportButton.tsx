@@ -227,7 +227,7 @@ export function MasterImportButton() {
         onClick={() => downloadMasterTemplate()}
       >
         <Download className="size-4" />
-        Template Excel
+        Contoh Excel
       </Button>
       <Button
         size="sm"
@@ -238,7 +238,7 @@ export function MasterImportButton() {
         }}
       >
         <FileSpreadsheet className="size-4" />
-        Import Excel
+        Impor Excel
       </Button>
 
       <Modal
@@ -287,7 +287,7 @@ export function MasterImportButton() {
               />
               <p className="mt-2 rounded-md bg-info-50 px-3 py-2 text-[11px] text-info-700">
                 Belum punya template? Klik tombol{" "}
-                <strong>Template Excel</strong> di header dulu untuk download
+                <strong>Contoh Excel</strong> di header dulu untuk download
                 template kosong.
               </p>
             </div>

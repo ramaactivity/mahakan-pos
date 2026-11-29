@@ -47,6 +47,7 @@ import { ConvertInvestorToCreditorModal } from "./ConvertInvestorToCreditorModal
 import { CreditorFormModal } from "./CreditorFormModal";
 import { CreditorImportWizard } from "./CreditorImportWizard";
 import { CreditorRepaymentModal } from "./CreditorRepaymentModal";
+import { INTEREST_PERIOD_LABEL } from "./labels";
 import { PartyDocsButton, PartyDocsModal } from "./PartyDocsModal";
 import { countPartyDocuments, isOk as isDocOk } from "@/features/party-documents";
 
@@ -162,7 +163,7 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
   async function handleReverseSubmit() {
     if (submitting || !reverseTarget) return;
     if (reverseReason.trim().length < 5) {
-      toast.error("Alasan reverse min 5 char");
+      toast.error("Tulis alasan pembatalan, minimal 5 huruf");
       return;
     }
     setSubmitting(true);
@@ -175,7 +176,7 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
       toast.error(res.error.message);
       return;
     }
-    toast.success(`Cicilan di-reverse, outstanding kreditur dikembalikan`);
+    toast.success("Cicilan dibatalkan, sisa hutang kreditur dikembalikan");
     setReverseTarget(null);
     setReverseReason("");
     refreshAll();
@@ -278,7 +279,7 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
                   ? "Aktif"
                   : s === "settled"
                     ? "Lunas"
-                    : "Default"}
+                    : "Macet"}
             </button>
           ))}
         </div>
@@ -288,16 +289,16 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
             <Button
               variant="ghost"
               onClick={() => setImportOpen(true)}
-              title="Bulk import kreditur dari CSV"
+              title="Impor banyak kreditur sekaligus dari file CSV"
             >
-              <Upload className="size-4" aria-hidden /> Import CSV
+              <Upload className="size-4" aria-hidden /> Impor File
             </Button>
             <Button
               variant="ghost"
               onClick={() => setConvertOpen(true)}
-              title="Convert investor existing menjadi kreditur (re-classify modal → hutang)"
+              title="Ubah investor yang sudah ada menjadi kreditur: modalnya dicatat sebagai pinjaman"
             >
-              <ArrowRightLeft className="size-4" aria-hidden /> Convert dari
+              <ArrowRightLeft className="size-4" aria-hidden /> Pindahkan dari
               Investor
             </Button>
             <Button onClick={() => setFormTarget(null)}>
@@ -317,7 +318,7 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
             </div>
           ) : creditorsQuery.isError ? (
             <Card className="m-4 border-danger-300 bg-danger-50/40 p-3 text-sm text-danger-700">
-              Gagal memuat:{" "}
+              Data kreditur gagal dimuat:{" "}
               {creditorsQuery.error instanceof Error
                 ? creditorsQuery.error.message
                 : String(creditorsQuery.error)}
@@ -330,7 +331,7 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
                   ? "Belum ada kreditur aktif"
                   : "Belum ada kreditur untuk filter ini"
               }
-              description="Kreditur = pemberi pinjaman (bukan investor). Tambah kalau ada pinjaman dengan bunga."
+              description="Kreditur adalah orang yang meminjamkan uang ke Mahakan (bukan investor). Tambahkan kalau ada pinjaman, berbunga atau tidak."
             />
           ) : (
             <div className="overflow-x-auto">
@@ -359,17 +360,17 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
                             <Badge
                               variant="neutral"
                               className="gap-1 bg-mahakan-green-50 text-mahakan-green-700"
-                              title={`Dari investor di-convert pada ${new Date(c.convertedFromInvestorAt).toLocaleDateString("id-ID")}`}
+                              title={`Dipindahkan dari investor pada ${new Date(c.convertedFromInvestorAt).toLocaleDateString("id-ID")}`}
                             >
-                              <ArrowRightLeft className="size-2.5" /> ex-Investor
+                              <ArrowRightLeft className="size-2.5" /> Mantan investor
                             </Badge>
                           ) : c.linkedInvestorId ? (
                             <Badge
                               variant="neutral"
                               className="gap-1 bg-neutral-100 text-neutral-700"
-                              title="Linked ke profil investor existing"
+                              title="Terhubung ke data investor orang yang sama"
                             >
-                              <Link2 className="size-2.5" /> Linked
+                              <Link2 className="size-2.5" /> Juga investor
                             </Badge>
                           ) : null}
                         </div>
@@ -386,7 +387,7 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
                         {formatRupiah(c.principalOutstanding)}
                       </td>
                       <td className="px-3 py-2 text-right text-xs">
-                        {c.interestRatePct}% / {c.interestPeriod}
+                        {c.interestRatePct}% {INTEREST_PERIOD_LABEL[c.interestPeriod] ?? c.interestPeriod}
                       </td>
                       <td className="px-3 py-2">
                         <Badge
@@ -401,8 +402,8 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
                           {c.status === "active"
                             ? "Aktif"
                             : c.status === "settled"
-                              ? "Lunas ✓"
-                              : "Default ⚠"}
+                              ? "Lunas"
+                              : "Macet"}
                         </Badge>
                       </td>
                       {showActions ? (
@@ -433,7 +434,7 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
                                   size="sm"
                                   variant="ghost"
                                   onClick={() => setFormTarget(c)}
-                                  title="Edit"
+                                  title="Ubah"
                                 >
                                   <Pencil className="size-3" />
                                 </Button>
@@ -473,11 +474,18 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
               <Skeleton className="h-8 w-full" />
               <Skeleton className="h-8 w-full" />
             </div>
+          ) : repaymentsQuery.isError ? (
+            <Card className="m-4 border-danger-300 bg-danger-50/40 p-3 text-sm text-danger-700">
+              Riwayat cicilan gagal dimuat:{" "}
+              {repaymentsQuery.error instanceof Error
+                ? repaymentsQuery.error.message
+                : String(repaymentsQuery.error)}
+            </Card>
           ) : repayments.length === 0 ? (
             <EmptyCard
               icon={Banknote}
               title="Belum ada cicilan"
-              description="Klik 'Cicil' pada kreditur aktif untuk catat pembayaran."
+              description="Tekan Cicil di baris kreditur aktif untuk mencatat pembayaran."
             />
           ) : (
             <div className="overflow-x-auto">
@@ -554,7 +562,7 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
                             r.status === "posted" ? "success" : "neutral"
                           }
                         >
-                          {r.status === "posted" ? "Posted ✓" : "Reversed ↺"}
+                          {r.status === "posted" ? "Tercatat" : "Dibatalkan"}
                         </Badge>
                       </td>
                       {canManage ? (
@@ -565,7 +573,7 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
                               variant="ghost"
                               onClick={() => setReverseTarget(r)}
                               className="text-danger-600 hover:bg-danger-50"
-                              title="Reverse cicilan"
+                              title="Batalkan cicilan"
                             >
                               <RotateCcw className="size-3" />
                             </Button>
@@ -637,7 +645,7 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
           setReverseTarget(null);
           setReverseReason("");
         }}
-        title="Reverse Cicilan?"
+        title="Batalkan cicilan ini?"
         description={
           reverseTarget
             ? `${reverseTarget.creditorName} — pokok ${formatRupiah(reverseTarget.principalAmount)}${reverseTarget.interestAmount > 0 ? `, bunga ${formatRupiah(reverseTarget.interestAmount)}` : ""}`
@@ -661,7 +669,7 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
               loading={submitting}
               className="bg-danger-600 hover:bg-danger-700"
             >
-              Reverse Cicilan
+              Batalkan Cicilan
             </Button>
           </>
         }
@@ -669,7 +677,8 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
         <div className="space-y-3">
           <div className="rounded-md border border-warning-300 bg-warning-50 p-2 text-xs text-warning-700">
             <AlertTriangle className="mr-1 inline size-3" />
-            Outstanding kreditur akan dikembalikan + jurnal pembalik di-post.
+            Sisa hutang kreditur dikembalikan seperti sebelum cicilan ini, dan
+            pembukuannya dibalik otomatis.
             {/* Sesi AE-208 — reversal talangan pengelola juga menarik balik
              * kenaikan modalnya, jadi sebut angkanya di depan. */}
             {reverseTarget?.fundingSource === "pengelola" ? (
@@ -686,7 +695,7 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
             ) : null}
           </div>
           <Input
-            label="Alasan reverse"
+            label="Alasan pembatalan"
             value={reverseReason}
             onChange={(e) => setReverseReason(e.target.value)}
             placeholder="mis. salah input nominal"
