@@ -28,6 +28,7 @@ import {
   Modal,
   Skeleton,
   toast,
+  useConfirm,
 } from "@/components/ui";
 import {
   deleteCreditor,
@@ -57,6 +58,7 @@ interface CreditorsTabProps {
 
 export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) {
   const queryClient = useQueryClient();
+  const { confirm, dialog } = useConfirm();
   const [docsFor, setDocsFor] = useState<{ id: string; fullName: string } | null>(null);
   const docCounts = useQuery({
     queryKey: ["party-doc-counts", "creditor"],
@@ -139,9 +141,14 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
   const summary = summaryQuery.data;
 
   async function handleDelete(c: CreditorListRow) {
-    if (!confirm(`Hapus kreditur ${c.fullName}? Tidak bisa di-undo.`)) {
-      return;
-    }
+    const yes = await confirm({
+      title: "Hapus kreditur?",
+      rows: [["Nama", c.fullName]],
+      note: "Hanya disembunyikan dari daftar — riwayat pinjaman, cicilan, dan jurnalnya tetap tersimpan.",
+      confirmLabel: "Hapus",
+      tone: "danger",
+    });
+    if (!yes) return;
     const res = await deleteCreditor(c.id);
     if (!isOk(res)) {
       toast.error(res.error.message);
@@ -687,6 +694,7 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
         onClose={() => setDocsFor(null)}
         onChanged={() => void docCounts.refetch()}
       />
+      {dialog}
     </div>
   );
 }

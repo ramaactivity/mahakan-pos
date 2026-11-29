@@ -29,6 +29,7 @@ import {
   Select,
   Skeleton,
   toast,
+  useConfirm,
   type SelectOption,
 } from "@/components/ui";
 import { hasPermission, type Role } from "@/lib/auth/rbac";
@@ -193,6 +194,7 @@ export function InvestorsSection({ viewerRole }: InvestorsSectionProps) {
 
 function InvestorsTab({ canManage, canDocs }: { canManage: boolean; canDocs: boolean }) {
   const qc = useQueryClient();
+  const { confirm, dialog } = useConfirm();
   const [docsFor, setDocsFor] = useState<{ id: string; fullName: string } | null>(null);
   const docCounts = usePartyDocCounts("investor", canDocs);
   const [search, setSearch] = useState("");
@@ -241,7 +243,14 @@ function InvestorsTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
    * → React.memo bypass → 110 row re-render. */
   const handleDelete = useCallback(
     async (inv: InvestorWithStats) => {
-      if (!window.confirm(`Hapus investor "${inv.fullName}"?`)) return;
+      const yes = await confirm({
+        title: "Hapus investor?",
+        rows: [["Nama", inv.fullName]],
+        note: "Hanya disembunyikan dari daftar — riwayat setoran, bagi hasil, dan jurnalnya tetap tersimpan.",
+        confirmLabel: "Hapus",
+        tone: "danger",
+      });
+      if (!yes) return;
       const res = await deleteInvestor(inv.id);
       if (!isOk(res)) {
         toast.error(res.error.message);
@@ -251,7 +260,7 @@ function InvestorsTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
       qc.invalidateQueries({ queryKey: ["investors"] });
       qc.invalidateQueries({ queryKey: ["investors-total"] });
     },
-    [qc],
+    [qc, confirm],
   );
 
   /* Sesi AE-68 — Pakai removeQueries + refetchQueries untuk hard-invalidate
@@ -454,6 +463,7 @@ function InvestorsTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
         onClose={() => setDocsFor(null)}
         onChanged={() => void docCounts.refetch()}
       />
+      {dialog}
     </div>
   );
 }
@@ -462,6 +472,7 @@ function InvestorsTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
 
 function PengelolaTab({ canManage, canDocs }: { canManage: boolean; canDocs: boolean }) {
   const qc = useQueryClient();
+  const { confirm, dialog } = useConfirm();
   const [docsFor, setDocsFor] = useState<{ id: string; fullName: string } | null>(null);
   const docCounts = usePartyDocCounts("pengelola", canDocs);
   const [editing, setEditing] = useState<Pengelola | null>(null);
@@ -495,7 +506,14 @@ function PengelolaTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
   /* Sesi AE-63 phase2 P2.3 — useCallback + useMemo mirror investor pattern. */
   const handleDelete = useCallback(
     async (p: PengelolaWithStats) => {
-      if (!window.confirm(`Hapus pengelola "${p.fullName}"?`)) return;
+      const yes = await confirm({
+        title: "Hapus pengelola?",
+        rows: [["Nama", p.fullName]],
+        note: "Hanya disembunyikan dari daftar — riwayat modal, bagi hasil, dan jurnalnya tetap tersimpan.",
+        confirmLabel: "Hapus",
+        tone: "danger",
+      });
+      if (!yes) return;
       const res = await deletePengelola(p.id);
       if (!isOk(res)) {
         toast.error(res.error.message);
@@ -505,7 +523,7 @@ function PengelolaTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
       qc.invalidateQueries({ queryKey: ["pengelola"] });
       qc.invalidateQueries({ queryKey: ["pengelola-total"] });
     },
-    [qc],
+    [qc, confirm],
   );
 
   const refresh = useCallback(() => {
@@ -622,6 +640,7 @@ function PengelolaTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
         onClose={() => setDocsFor(null)}
         onChanged={() => void docCounts.refetch()}
       />
+      {dialog}
     </div>
   );
 }
