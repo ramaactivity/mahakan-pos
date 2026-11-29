@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Button,
+  DatePicker,
   Input,
   Modal,
+  NumericInput,
   Select,
   toast,
   type SelectOption,
@@ -18,7 +20,7 @@ import {
   type InvestorStatus,
 } from "@/features/investors";
 import { listPengelola } from "@/features/pengelola";
-import { formatRupiah, parseRupiah } from "@/lib/format";
+import { parseRupiah } from "@/lib/format";
 
 /** Defensive wrapper — parseRupiah throws on empty/invalid input.
  *  Render path tidak boleh throw, jadi fallback ke 0. */
@@ -225,12 +227,13 @@ export function InvestorFormModal({
           disabled={submitting}
           hint="Opsional, unique kalau di-set"
         />
-        <Input
+        <DatePicker
           label="Tanggal Lahir"
-          type="date"
-          value={dateOfBirth}
-          onChange={(e) => setDateOfBirth(e.target.value)}
+          value={dateOfBirth || null}
+          onChange={(v) => setDateOfBirth(v ?? "")}
           disabled={submitting}
+          clearable
+          yearRange={{ fromYearsBack: 100, toYearsForward: 0 }}
         />
         <Input
           label="Email"
@@ -274,19 +277,13 @@ export function InvestorFormModal({
           Investasi & Bank
         </h4>
         <div className="grid gap-3 md:grid-cols-2">
-          <Input
-            label="Modal Disetor (Rp) *"
+          <NumericInput
+            label="Modal Disetor"
+            prefix="Rp"
             value={modalInput}
-            onChange={(e) =>
-              setModalInput(e.target.value.replace(/[^\d]/g, ""))
-            }
-            inputMode="numeric"
+            onChange={setModalInput}
             disabled={submitting}
-            hint={
-              safeParseRupiah(modalInput) > 0
-                ? `= ${formatRupiah(safeParseRupiah(modalInput))}`
-                : "Angka rupiah tanpa titik"
-            }
+            required
           />
           <Select
             label="Status"

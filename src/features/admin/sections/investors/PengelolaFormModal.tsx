@@ -5,6 +5,7 @@ import {
   Button,
   Input,
   Modal,
+  NumericInput,
   Select,
   toast,
   type SelectOption,
@@ -16,7 +17,7 @@ import {
   type Pengelola,
   type PengelolaStatus,
 } from "@/features/pengelola";
-import { formatRupiah, parseRupiah } from "@/lib/format";
+import { parseRupiah } from "@/lib/format";
 
 /** Defensive wrapper — parseRupiah throws on empty/invalid input.
  *  Render path tidak boleh throw, jadi fallback ke 0. */
@@ -188,19 +189,13 @@ export function PengelolaFormModal({
           className="md:col-span-2"
           hint="Untuk auto-kirim statement dividen"
         />
-        <Input
-          label="Modal Disetor (Rp) *"
+        <NumericInput
+          label="Modal Disetor"
+          prefix="Rp"
           value={modalInput}
-          onChange={(e) =>
-            setModalInput(e.target.value.replace(/[^\d]/g, ""))
-          }
-          inputMode="numeric"
+          onChange={setModalInput}
           disabled={submitting}
-          hint={
-            safeParseRupiah(modalInput) > 0
-              ? `= ${formatRupiah(safeParseRupiah(modalInput))}`
-              : undefined
-          }
+          required
         />
         <Select
           label="Status"

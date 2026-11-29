@@ -15,6 +15,7 @@ import {
   DatePicker,
   Input,
   Modal,
+  NumericInput,
   Select,
   toast,
   useConfirm,
@@ -269,30 +270,21 @@ export function CompanyBuybackModal({
             </div>
 
             <div className="grid gap-3 md:grid-cols-2">
-              <Input
-                label="Delta Share % yang dibeli"
-                type="number"
+              <NumericInput
+                label="Persen saham yang dibeli"
                 value={sharePctDelta}
-                onChange={(e) => setSharePctDelta(e.target.value)}
+                onChange={setSharePctDelta}
                 placeholder="5"
-                step={0.0001}
-                min={0}
-                max={100}
+                allowDecimal
+                maxLength={8}
+                trailingSlot={<span className="text-sm text-neutral-500">%</span>}
               />
-              <Input
+              <NumericInput
                 label="Nominal Pembayaran"
-                type="text"
-                inputMode="numeric"
+                prefix="Rp"
                 value={amountIdr}
-                onChange={(e) =>
-                  setAmountIdr(e.target.value.replace(/[^\d]/g, ""))
-                }
-                placeholder="5000000"
-                hint={
-                  parsedAmount > 0
-                    ? `Preview: ${formatRupiah(parsedAmount)}`
-                    : undefined
-                }
+                onChange={setAmountIdr}
+                placeholder="5.000.000"
               />
             </div>
 

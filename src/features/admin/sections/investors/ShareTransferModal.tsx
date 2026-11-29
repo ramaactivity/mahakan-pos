@@ -384,15 +384,14 @@ export function ShareTransferModal({
                 </div>
               ) : (
                 <div>
-                  <Input
-                    label="Delta Share % (yang dipindah)"
-                    type="number"
+                  <NumericInput
+                    label="Persen saham yang dipindah"
                     value={sharePctInput}
-                    onChange={(e) => setSharePctInput(e.target.value)}
+                    onChange={setSharePctInput}
                     placeholder="5"
-                    step={0.0001}
-                    min={0}
-                    max={100}
+                    allowDecimal
+                    maxLength={8}
+                    trailingSlot={<span className="text-sm text-neutral-500">%</span>}
                   />
                   {delta > 0 && poolReady ? (
                     <p className="mt-1 text-[11px] text-neutral-600">

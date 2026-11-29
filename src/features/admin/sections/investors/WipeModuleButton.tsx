@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Loader2, Skull, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, Loader2, Skull, Trash2 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import {
   Button,
   Input,
@@ -184,29 +185,50 @@ export function WipeModuleButton({ isOwner }: WipeModuleButtonProps) {
                 </ul>
               </div>
 
-              <label className="flex items-start gap-2 text-xs text-neutral-700">
+              <label className="flex cursor-pointer items-start gap-2 text-xs text-neutral-700">
                 <input
                   type="checkbox"
                   checked={ack1}
                   onChange={(e) => setAck1(e.target.checked)}
-                  className="mt-0.5"
+                  className="peer sr-only"
                 />
+                <span
+                  aria-hidden
+                  className={cn(
+                    "mt-0.5 grid size-4 shrink-0 place-items-center rounded border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-mahakan-green-500/40",
+                    ack1
+                      ? "border-mahakan-green-700 bg-mahakan-green-700 text-white"
+                      : "border-neutral-300 bg-white",
+                  )}
+                >
+                  {ack1 ? <Check className="size-3" strokeWidth={3} /> : null}
+                </span>
                 <span>
-                  Saya paham operasi ini <strong>permanen</strong>. Row akan
-                  hilang dari database — bukan soft-delete.
+                  Saya paham penghapusan ini <strong>permanen</strong>: datanya
+                  benar-benar hilang, bukan sekadar disembunyikan.
                 </span>
               </label>
-              <label className="flex items-start gap-2 text-xs text-neutral-700">
+              <label className="flex cursor-pointer items-start gap-2 text-xs text-neutral-700">
                 <input
                   type="checkbox"
                   checked={ack2}
                   onChange={(e) => setAck2(e.target.checked)}
-                  className="mt-0.5"
+                  className="peer sr-only"
                 />
+                <span
+                  aria-hidden
+                  className={cn(
+                    "mt-0.5 grid size-4 shrink-0 place-items-center rounded border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-mahakan-green-500/40",
+                    ack2
+                      ? "border-mahakan-green-700 bg-mahakan-green-700 text-white"
+                      : "border-neutral-300 bg-white",
+                  )}
+                >
+                  {ack2 ? <Check className="size-3" strokeWidth={3} /> : null}
+                </span>
                 <span>
-                  Saya sudah backup database (Neon point-in-time recovery 7
-                  hari) atau menerima risiko data hilang. Tidak akan minta
-                  rollback dari support.
+                  Saya sudah menyiapkan cadangan data (bisa dipulihkan sampai 7
+                  hari ke belakang) atau siap menanggung risiko data hilang.
                 </span>
               </label>
 

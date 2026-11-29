@@ -6,6 +6,7 @@ import {
   Button,
   Input,
   Modal,
+  NumericInput,
   Select,
   toast,
   useConfirm,
@@ -191,20 +192,13 @@ export function WithdrawalModal({
           ) : null}
         </div>
 
-        <Input
+        <NumericInput
           label="Nominal Tarik"
-          type="text"
-          inputMode="numeric"
+          prefix="Rp"
           value={amount}
-          onChange={(e) =>
-            setAmount(e.target.value.replace(/[^\d]/g, ""))
-          }
-          placeholder="500000"
-          hint={
-            parsedAmount > 0
-              ? `Preview: ${formatRupiah(parsedAmount)}`
-              : `Min: ${formatRupiah(MIN_WITHDRAWAL)}`
-          }
+          onChange={setAmount}
+          placeholder="500.000"
+          hint={`Minimal ${formatRupiah(MIN_WITHDRAWAL)}`}
           error={
             amount && !validation.ok && parsedAmount > 0
               ? validation.message

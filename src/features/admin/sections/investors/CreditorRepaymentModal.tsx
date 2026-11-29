@@ -14,6 +14,7 @@ import {
   DatePicker,
   Input,
   Modal,
+  NumericInput,
   Select,
   toast,
   useConfirm,
@@ -60,6 +61,12 @@ interface CreditorRepaymentModalProps {
 }
 
 const today = () => todayJakarta();
+
+const INTEREST_PERIOD_LABEL: Record<string, string> = {
+  monthly: "per bulan",
+  yearly: "per tahun",
+  flat: "sekali",
+};
 
 interface PengelolaOption {
   id: string;
@@ -321,35 +328,20 @@ export function CreditorRepaymentModal({
         </div>
 
         <div className="grid gap-3 md:grid-cols-2">
-          <Input
+          <NumericInput
             label="Pokok Cicilan"
-            type="text"
-            inputMode="numeric"
+            prefix="Rp"
             value={principalAmount}
-            onChange={(e) =>
-              setPrincipalAmount(e.target.value.replace(/[^\d]/g, ""))
-            }
-            placeholder="500000"
-            hint={
-              parsedPrincipal > 0
-                ? `Preview: ${formatRupiah(parsedPrincipal)}`
-                : undefined
-            }
+            onChange={setPrincipalAmount}
+            placeholder="500.000"
           />
-          <Input
-            label={`Bunga (${creditor.interestRatePct}%/${creditor.interestPeriod})`}
-            type="text"
-            inputMode="numeric"
+          <NumericInput
+            label={`Bunga (${creditor.interestRatePct}% ${INTEREST_PERIOD_LABEL[creditor.interestPeriod] ?? creditor.interestPeriod})`}
+            prefix="Rp"
             value={interestAmount}
-            onChange={(e) =>
-              setInterestAmount(e.target.value.replace(/[^\d]/g, ""))
-            }
+            onChange={setInterestAmount}
             placeholder="0"
-            hint={
-              parsedInterest > 0
-                ? `Preview: ${formatRupiah(parsedInterest)}`
-                : "0 = tanpa bunga periode ini"
-            }
+            hint="Isi 0 kalau tidak ada bunga periode ini"
           />
         </div>
 

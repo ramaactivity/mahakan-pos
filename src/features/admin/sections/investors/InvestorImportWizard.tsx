@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, Download, FileText, Upload } from "lucide-react";
 import { Button, Modal, toast } from "@/components/ui";
+import { cn } from "@/lib/utils";
 import {
   bulkImportInvestors,
   isOk,
@@ -422,15 +423,18 @@ export function InvestorImportWizard({
               Instagram, Email, Pekerjaan. <b>Optional v2:</b> Share %,
               Saldo Dividen, Status (active/inactive/exited).
             </p>
-            <input
-              type="file"
-              accept=".csv,text/csv"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) handleFile(file);
-              }}
-              className="mt-3 block w-full cursor-pointer rounded-md border border-neutral-300 bg-white p-2 text-sm file:mr-3 file:rounded file:border-0 file:bg-mahakan-green-100 file:px-3 file:py-1 file:text-mahakan-green-900 hover:bg-neutral-100"
-            />
+            <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-full border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-800 transition-colors hover:border-mahakan-green-700 focus-within:ring-2 focus-within:ring-mahakan-green-500/40">
+              <Upload className="size-4" aria-hidden /> Pilih file
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) handleFile(file);
+                }}
+                className="sr-only"
+              />
+            </label>
           </div>
 
           <div className="grid gap-2 sm:grid-cols-2">
@@ -531,8 +535,19 @@ export function InvestorImportWizard({
                   value="insert_only"
                   checked={mode === "insert_only"}
                   onChange={() => setMode("insert_only")}
-                  className="mt-0.5"
+                  className="peer sr-only"
                 />
+                <span
+                  aria-hidden
+                  className={cn(
+                    "mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border-2 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-mahakan-green-500/40",
+                    mode === "insert_only" ? "border-mahakan-green-700" : "border-neutral-300",
+                  )}
+                >
+                  {mode === "insert_only" ? (
+                    <span className="size-2 rounded-full bg-mahakan-green-700" />
+                  ) : null}
+                </span>
                 <span>
                   <span className="block font-semibold text-neutral-900">
                     Tambah Saja (Skip Duplikat)
@@ -556,8 +571,19 @@ export function InvestorImportWizard({
                   value="upsert"
                   checked={mode === "upsert"}
                   onChange={() => setMode("upsert")}
-                  className="mt-0.5"
+                  className="peer sr-only"
                 />
+                <span
+                  aria-hidden
+                  className={cn(
+                    "mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border-2 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-mahakan-green-500/40",
+                    mode === "upsert" ? "border-mahakan-green-700" : "border-neutral-300",
+                  )}
+                >
+                  {mode === "upsert" ? (
+                    <span className="size-2 rounded-full bg-mahakan-green-700" />
+                  ) : null}
+                </span>
                 <span>
                   <span className="block font-semibold text-neutral-900">
                     Tambah baru + perbarui data diri

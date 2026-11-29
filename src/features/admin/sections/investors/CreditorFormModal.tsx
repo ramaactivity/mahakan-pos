@@ -9,6 +9,7 @@ import {
   DatePicker,
   Input,
   Modal,
+  NumericInput,
   Select,
   toast,
 } from "@/components/ui";
@@ -331,19 +332,16 @@ export function CreditorFormModal({
         <div className="border-t border-neutral-200 pt-3" />
 
         <div className="grid gap-3 md:grid-cols-2">
-          <Input
-            label="Pokok Awal Pinjaman *"
-            type="text"
-            inputMode="numeric"
+          <NumericInput
+            label="Pokok Awal Pinjaman"
+            prefix="Rp"
             value={principalOriginal}
-            onChange={(e) =>
-              setPrincipalOriginal(e.target.value.replace(/[^\d]/g, ""))
-            }
-            placeholder="10000000"
+            onChange={setPrincipalOriginal}
+            placeholder="10.000.000"
             disabled={!!initial && initial.principalOutstanding > 0}
             hint={
               initial && initial.principalOutstanding > 0
-                ? `Locked: ada outstanding Rp ${initial.principalOutstanding.toLocaleString("id-ID")}`
+                ? `Tidak bisa diubah: masih ada sisa hutang ${formatRupiah(initial.principalOutstanding)}`
                 : undefined
             }
             required
@@ -377,14 +375,13 @@ export function CreditorFormModal({
               }
             />
           ) : null}
-          <Input
-            label="Bunga (%)"
-            type="number"
+          <NumericInput
+            label="Bunga"
             value={interestRatePct}
-            onChange={(e) => setInterestRatePct(e.target.value)}
-            min={0}
-            max={100}
-            step={0.01}
+            onChange={setInterestRatePct}
+            allowDecimal
+            maxLength={6}
+            trailingSlot={<span className="text-sm text-neutral-500">%</span>}
           />
           <Select
             label="Period Bunga"

@@ -9,6 +9,7 @@ import {
   DatePicker,
   Input,
   Modal,
+  NumericInput,
   Select,
   Skeleton,
   toast,
@@ -298,35 +299,29 @@ export function ConvertInvestorToCreditorModal({
 
         {/* Pokok hutang */}
         <div className="grid gap-3 md:grid-cols-2">
-          <Input
-            label="Pokok Hutang Kreditur *"
-            type="text"
-            inputMode="numeric"
+          <NumericInput
+            label="Pokok Hutang Kreditur"
+            prefix="Rp"
             value={principalText}
-            onChange={(e) =>
-              setPrincipalText(e.target.value.replace(/[^\d]/g, ""))
-            }
-            placeholder="default = modal disetor"
+            onChange={setPrincipalText}
+            placeholder="sama dengan modal disetor"
             hint={
               selected
-                ? overPrincipal
-                  ? `⚠ > modal Rp ${selected.modalDisetor.toLocaleString("id-ID")}`
-                  : `≤ modal Rp ${selected.modalDisetor.toLocaleString("id-ID")}`
+                ? `Maksimal sebesar modal investor, ${formatRupiah(selected.modalDisetor)}`
                 : "Pilih investor dulu"
             }
-            error={overPrincipal ? "Pokok > modal investor" : undefined}
+            error={overPrincipal ? "Pokok hutang melebihi modal investor" : undefined}
             disabled={!selected}
             required
           />
-          <Input
-            label="Bunga (%)"
-            type="number"
+          <NumericInput
+            label="Bunga"
             value={interestRatePct}
-            onChange={(e) => setInterestRatePct(e.target.value)}
-            min={0}
-            max={100}
-            step={0.01}
-            hint="Default 0 — owner bisa edit kalau ada agreement bunga"
+            onChange={setInterestRatePct}
+            allowDecimal
+            maxLength={6}
+            trailingSlot={<span className="text-sm text-neutral-500">%</span>}
+            hint="Isi 0 kalau tidak ada perjanjian bunga"
           />
           <Select
             label="Period Bunga"
