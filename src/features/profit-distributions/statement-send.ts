@@ -295,21 +295,40 @@ export async function sendStatementsForDistribution(opts: {
     skippedZeroAmount: 0,
   };
 
-  for (const ln of lines) {
-    const r = await sendStatementForLine({
-      lineId: ln.id,
-      trigger: opts.trigger,
-      sentByUserId: opts.sentByUserId,
-      actorOutletId: opts.actorOutletId,
-      actorRole: opts.actorRole,
-    });
-    if (r.status === "sent") summary.sent += 1;
-    else if (r.status === "logged") summary.logged += 1;
-    else if (r.status === "skipped") {
-      if (r.message.includes("Dividen 0")) summary.skippedZeroAmount += 1;
-      else summary.skippedNoEmail += 1;
-    } else summary.failed += 1;
+  /* Sesi AE-268 — dulu satu per satu: ±53 penerima × 1–2 dtk SMTP bisa
+   * melewati batas waktu fungsi server, dan sisanya tak terkirim tanpa jejak.
+   * Transporter tanpa pool (tiap kirim koneksi sendiri), jadi beberapa
+   * sekaligus aman. Satu baris yang melempar error dihitung gagal, tidak
+   * menghentikan yang lain.
+   * ponytail: fixed pool of 4; raise only if Gmail stops throttling. */
+  const CONCURRENCY = 4;
+  let next = 0;
+  async function worker(): Promise<void> {
+    while (next < lines.length) {
+      const ln = lines[next++];
+      try {
+        const r = await sendStatementForLine({
+          lineId: ln.id,
+          trigger: opts.trigger,
+          sentByUserId: opts.sentByUserId,
+          actorOutletId: opts.actorOutletId,
+          actorRole: opts.actorRole,
+        });
+        if (r.status === "sent") summary.sent += 1;
+        else if (r.status === "logged") summary.logged += 1;
+        else if (r.status === "skipped") {
+          if (r.message.includes("Dividen 0")) summary.skippedZeroAmount += 1;
+          else summary.skippedNoEmail += 1;
+        } else summary.failed += 1;
+      } catch (e) {
+        console.error("[sendStatementsForDistribution] line failed", ln.id, e);
+        summary.failed += 1;
+      }
+    }
   }
+  await Promise.all(
+    Array.from({ length: Math.min(CONCURRENCY, lines.length) }, () => worker()),
+  );
 
   return summary;
 }

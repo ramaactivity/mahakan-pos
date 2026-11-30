@@ -20,7 +20,7 @@ const MAX_PAGE_SIZE = 200;
 export async function fetchInvestors(
   outletId: string,
   opts: ListInvestorsOptions = {},
-): Promise<Paginated<InvestorWithStats>> {
+): Promise<Paginated<InvestorWithStats> & { statsError: boolean }> {
   const status = opts.status ?? "active";
   const search = opts.search?.trim();
   const page = Math.max(1, opts.page ?? 1);
@@ -78,6 +78,7 @@ export async function fetchInvestors(
    * Sesi AE-68 v2 — pakai db.execute raw SQL dengan IN-clause builder
    * untuk hindari Drizzle template ANY-array gen yang fragile di prod. */
   const investorIds = baseRows.map((r) => r.id);
+  let statsError = false;
   const statsByHolder = new Map<
     string,
     { dividendYtd: number; dividendLifetime: number; movementCount: number }
@@ -112,6 +113,9 @@ export async function fetchInvestors(
       /* Log + continue — baseRows tetap di-return dengan stats=0.
        * Lebih baik show list tanpa dividen-YTD daripada error 500 total. */
       console.error("[fetchInvestors] aggregator query failed:", e);
+      /* Sesi AE-268 — dulu diam-diam: layar menampilkan Rp 0 seolah memang
+       * nol. Sekarang layar diberi tahu angkanya tidak terbaca. */
+      statsError = true;
     }
   }
 
@@ -126,6 +130,7 @@ export async function fetchInvestors(
     }),
     total,
     hasMore: offset + baseRows.length < total,
+    statsError,
   };
 }
 

@@ -245,6 +245,7 @@ function InvestorsTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
   });
 
   const investors = investorsQuery.data?.items ?? [];
+  const statsError = investorsQuery.data?.statsError === true;
 
   /* Sesi AE-63 audit P1.2 — useCallback supaya InvestorRow.memo stable.
    * Tanpa useCallback, parent re-render bikin handler ref baru per render
@@ -340,8 +341,8 @@ function InvestorsTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
         <StatTile
           icon={TrendingUp}
           label="Bagi Hasil Tahun Ini"
-          value={formatRupiah(totalDividendYtd)}
-          sub="Total dibagikan ke investor"
+          value={statsError ? "—" : formatRupiah(totalDividendYtd)}
+          sub={statsError ? "Gagal dimuat — tekan Muat ulang" : "Total dibagikan ke investor"}
         />
         <StatTile
           icon={ListChecks}
@@ -428,6 +429,13 @@ function InvestorsTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
           }
         />
       ) : (
+        <>
+        {statsError ? (
+          <p role="alert" className="rounded-md border border-danger-500/40 bg-danger-100/50 px-3 py-2 text-xs text-danger-600">
+            Angka bagi hasil tahun ini gagal dimuat, jadi kolomnya kosong — bukan berarti
+            Rp 0. Muat ulang halaman; kalau tetap begini, kabari admin.
+          </p>
+        ) : null}
         <VirtualInvestorList
           investors={investorsView}
           canManage={canManage}
@@ -437,6 +445,7 @@ function InvestorsTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
           docCounts={canDocs ? docCounts.data ?? {} : null}
           onDocs={setDocsFor}
         />
+        </>
       )}
 
       {/* Sesi AE-68 — key={editing?.id ?? "new"} force-remount modal saat

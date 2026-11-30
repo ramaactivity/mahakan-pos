@@ -215,6 +215,8 @@ export const AUDIT_EVENT_TYPES = [
   "pengelola.update",
   "party_document.upload",
   "party_document.delete",
+  /* Sesi AE-268 — KTP/kontrak dibuka atau diunduh (data pribadi). */
+  "party_document.view",
   "pengelola.delete",
   /* Sesi AE-80 follow-up — bulk import CSV. */
   "pengelola.import",

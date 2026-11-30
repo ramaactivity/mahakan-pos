@@ -41,7 +41,7 @@ async function requireSession() {
 
 export async function listInvestors(
   opts: ListInvestorsOptions = {},
-): Promise<ApiResult<Paginated<InvestorWithStats>>> {
+): Promise<ApiResult<Paginated<InvestorWithStats> & { statsError: boolean }>> {
   const session = await requireSession();
   if (!hasPermission(session.user.role, "investor.view")) {
     return fail("FORBIDDEN", "Tidak punya hak lihat investor");

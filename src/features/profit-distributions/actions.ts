@@ -1,6 +1,7 @@
 "use server";
 
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
 import { db } from "@/db";
 import {
   capitalMovements,
@@ -121,6 +122,21 @@ export async function getDistribution(
  * (delete + reinsert lines). Approved/posted draft TIDAK boleh
  * di-replace (cek partial unique).
  */
+const computeInputSchema = z.object({
+  periodYear: z.number().int("Tahun tidak valid").min(2020, "Tahun tidak valid").max(2100, "Tahun tidak valid"),
+  periodMonth: z.number().int("Bulan harus 1-12").min(1, "Bulan harus 1-12").max(12, "Bulan harus 1-12"),
+  netProfitOverride: z
+    .number()
+    .int("Laba bersih harus rupiah bulat")
+    .min(0, "Laba bersih tidak boleh minus")
+    .nullish(),
+  payoutRatioOverride: z
+    .number()
+    .min(0, "Porsi dibagikan 0-100%")
+    .max(100, "Porsi dibagikan 0-100%")
+    .nullish(),
+});
+
 export async function computeDistributionForPeriod(
   input: ComputeDistributionInput,
 ): Promise<ApiResult<DistributionWithLines>> {
@@ -128,14 +144,15 @@ export async function computeDistributionForPeriod(
   if (!hasPermission(session.user.role, "distribution.compute")) {
     return fail("FORBIDDEN", "Tidak punya hak hitung distribusi");
   }
+  /* Sesi AE-268 — the old range checks let NaN and 2.5 through (NaN < 1 is
+   * false), and netProfitOverride accepted any float. Money must be whole
+   * rupiah (hard rule 1). */
+  const parsed = computeInputSchema.safeParse(input);
+  if (!parsed.success) {
+    return fail("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Input tidak valid");
+  }
   const { periodYear, periodMonth, netProfitOverride, payoutRatioOverride } =
-    input;
-  if (periodMonth < 1 || periodMonth > 12) {
-    return fail("VALIDATION_ERROR", "Bulan harus 1-12");
-  }
-  if (periodYear < 2020 || periodYear > 2100) {
-    return fail("VALIDATION_ERROR", "Tahun tidak valid");
-  }
+    parsed.data;
 
   /* Cek kalau sudah ada distribusi approved/posted untuk period ini. */
   const blocking = await findDistributionForPeriod(
@@ -201,7 +218,7 @@ export async function computeDistributionForPeriod(
   /* Resolve Net Profit. Override > Income Statement fetch. */
   let netProfit: number;
   if (netProfitOverride != null) {
-    netProfit = Math.max(0, Math.floor(netProfitOverride));
+    netProfit = netProfitOverride; // validated: whole rupiah, >= 0
   } else {
     const fromDate = `${periodYear}-${pad2(periodMonth)}-01`;
     const lastDay = new Date(periodYear, periodMonth, 0).getDate();
@@ -449,6 +466,9 @@ export async function computeDistributionForPeriod(
           pengelolaCount: result.perPengelola.length,
           status: result.status,
           wasRecompute,
+          /* Sesi AE-268 — a hand-typed net profit must be visible in the
+           * trail; otherwise it reads like the Income Statement figure. */
+          netProfitOverridden: netProfitOverride != null,
         },
       },
       metadata: {

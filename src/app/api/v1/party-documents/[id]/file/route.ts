@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth";
+import { logAudit } from "@/lib/audit/logger";
 import { hasPermission } from "@/lib/auth/rbac";
 import { downloadDriveFile } from "@/lib/google-drive/uploader";
 import { fetchPartyDocumentById } from "@/features/party-documents/queries";
@@ -29,6 +30,19 @@ export async function GET(
     return new Response("File tidak bisa diambil dari Google Drive", { status: 502 });
   }
   const download = new URL(request.url).searchParams.get("download") === "1";
+  /* Sesi AE-268 — KTP & kontrak berisi data pribadi: setiap buka/unduh
+   * dicatat, supaya kalau dokumen bocor bisa ditelusuri siapa yang membuka. */
+  await logAudit({
+    eventType: "party_document.view",
+    userId: session.user.id,
+    entityType: "party_document",
+    entityId: doc.id,
+    payload: {
+      summary: `${download ? "Unduh" : "Buka"} dokumen "${doc.title}" (${doc.fileName})`,
+      context: { partyType: doc.partyType, partyId: doc.partyId, docType: doc.docType, download },
+    },
+    metadata: { outletId: session.user.outletId, actorRole: session.user.role },
+  });
   return new Response(new Uint8Array(data), {
     headers: {
       "Content-Type": doc.mimeType,
