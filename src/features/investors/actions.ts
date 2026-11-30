@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { capitalMovements, investors, pengelola } from "@/db/schema";
 import { auth, hasPermission } from "@/lib/auth";
@@ -24,6 +24,7 @@ import {
   type BulkImportInvestorsInput,
   type BulkImportInvestorsResult,
   type CreateInvestorInput,
+  type HolderMovementRow,
   type Investor,
   type InvestorWithStats,
   type ListInvestorsOptions,
@@ -54,6 +55,56 @@ export async function listInvestors(
     );
   }
   return ok(await fetchInvestors(session.user.outletId, parsed.data));
+}
+
+/**
+ * Sesi AE-268 — riwayat modal satu orang (investor/pengelola) untuk halaman
+ * profil: setoran, bagi hasil, pencairan, pindah saham, koreksi. Baca saja.
+ */
+export async function fetchHolderMovements(input: {
+  holderType: "investor" | "pengelola";
+  holderId: string;
+}): Promise<ApiResult<HolderMovementRow[]>> {
+  const session = await requireSession();
+  const perm = input.holderType === "pengelola" ? "pengelola.view" : "investor.view";
+  if (!hasPermission(session.user.role, perm)) {
+    return fail("FORBIDDEN", "Tidak punya hak lihat riwayat modal");
+  }
+  if (
+    (input.holderType !== "investor" && input.holderType !== "pengelola") ||
+    !/^[0-9a-f-]{36}$/i.test(input.holderId ?? "")
+  ) {
+    return fail("VALIDATION_ERROR", "Data orang tidak valid");
+  }
+  const rows = await db
+    .select({
+      id: capitalMovements.id,
+      kind: capitalMovements.kind,
+      amount: capitalMovements.amount,
+      occurredAt: capitalMovements.occurredAt,
+      description: capitalMovements.description,
+      reversedAt: capitalMovements.reversedAt,
+    })
+    .from(capitalMovements)
+    .where(
+      and(
+        eq(capitalMovements.outletId, session.user.outletId),
+        eq(capitalMovements.holderType, input.holderType),
+        eq(capitalMovements.holderId, input.holderId),
+      ),
+    )
+    .orderBy(desc(capitalMovements.occurredAt), desc(capitalMovements.createdAt))
+    .limit(500); // ponytail: 500 newest rows; paginate if one person ever exceeds it
+  return ok(
+    rows.map((r) => ({
+      id: r.id,
+      kind: r.kind,
+      amount: Number(r.amount),
+      occurredAt: r.occurredAt.toISOString(),
+      description: r.description,
+      reversed: r.reversedAt !== null,
+    })),
+  );
 }
 
 export async function getInvestor(

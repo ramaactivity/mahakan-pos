@@ -38,6 +38,16 @@ export function isOk<T>(
 }
 
 /** Investor + derived metrics (dividen YTD, saldo akhir, dst). */
+/** Sesi AE-268 — one row of a person's capital history (profile page). */
+export interface HolderMovementRow {
+  id: string;
+  kind: CapitalMovement["kind"];
+  amount: number;
+  occurredAt: string;
+  description: string | null;
+  reversed: boolean;
+}
+
 export interface InvestorWithStats extends Investor {
   /** Total dividen yang sudah di-post tahun ini (Rp). */
   dividendYtd: number;

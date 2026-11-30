@@ -64,6 +64,7 @@ import { CapitalChangesReportView } from "./investors/CapitalChangesReportView";
 import { ExportWorkbookButton } from "./ExportWorkbookButton";
 import { downloadInvestorWorkbook } from "./investors/investor-export";
 import { MasterImportButton } from "./investors/MasterImportButton";
+import { HolderProfile } from "./investors/HolderProfile";
 import { WipeModuleButton } from "./investors/WipeModuleButton";
 import { InvestorFormModal } from "./investors/InvestorFormModal";
 import { CreditorImportWizard } from "./investors/CreditorImportWizard";
@@ -202,6 +203,8 @@ function InvestorsTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
   const [docsFor, setDocsFor] = useState<{ id: string; fullName: string } | null>(null);
   const docCounts = usePartyDocCounts("investor", canDocs);
   const [search, setSearch] = useState("");
+  /* Sesi AE-268 — profil per orang; null = daftar. */
+  const [profileId, setProfileId] = useState<string | null>(null);
   const debouncedSearch = useDebouncedValue(search.trim(), 300);
   const [statusFilter, setStatusFilter] = useState<InvestorStatus | "all">(
     "active",
@@ -320,6 +323,28 @@ function InvestorsTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
       })),
     [investors, totalModalActive],
   );
+
+  const profileInv = profileId ? investors.find((i) => i.id === profileId) : undefined;
+  if (profileInv) {
+    return (
+      <>
+        <HolderProfile
+          kind="investor"
+          person={profileInv}
+          onBack={() => setProfileId(null)}
+          docCount={canDocs ? docCounts.data?.[profileInv.id] ?? 0 : null}
+          onDocs={setDocsFor}
+        />
+        <PartyDocsModal
+          open={docsFor !== null}
+          partyType="investor"
+          party={docsFor}
+          onClose={() => setDocsFor(null)}
+          onChanged={() => void docCounts.refetch()}
+        />
+      </>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -444,6 +469,7 @@ function InvestorsTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
           highlightedId={highlightedId}
           docCounts={canDocs ? docCounts.data ?? {} : null}
           onDocs={setDocsFor}
+          onOpen={setProfileId}
         />
         </>
       )}
@@ -494,6 +520,7 @@ function PengelolaTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
   const [editing, setEditing] = useState<Pengelola | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [profileId, setProfileId] = useState<string | null>(null);
 
   const pengelolaQuery = useQuery({
     queryKey: ["pengelola"],
@@ -552,6 +579,28 @@ function PengelolaTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
     () => pengelolaList.reduce((s, p) => s + (p.dividendYtd ?? 0), 0),
     [pengelolaList],
   );
+
+  const profileP = profileId ? pengelolaList.find((x) => x.id === profileId) : undefined;
+  if (profileP) {
+    return (
+      <>
+        <HolderProfile
+          kind="pengelola"
+          person={profileP}
+          onBack={() => setProfileId(null)}
+          docCount={canDocs ? docCounts.data?.[profileP.id] ?? 0 : null}
+          onDocs={setDocsFor}
+        />
+        <PartyDocsModal
+          open={docsFor !== null}
+          partyType="pengelola"
+          party={docsFor}
+          onClose={() => setDocsFor(null)}
+          onChanged={() => void docCounts.refetch()}
+        />
+      </>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -615,7 +664,14 @@ function PengelolaTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
               primary: true,
               render: (p) => (
                 <>
-                  <p className="font-medium text-neutral-900">{p.fullName}</p>
+                  <button
+                    type="button"
+                    onClick={() => setProfileId(p.id)}
+                    title="Lihat profil"
+                    className="truncate text-left font-medium text-neutral-900 underline-offset-2 hover:text-mahakan-green-700 hover:underline focus-visible:underline focus-visible:outline-none"
+                  >
+                    {p.fullName}
+                  </button>
                   {p.email ? <p className="text-xs font-normal text-neutral-500">{p.email}</p> : null}
                 </>
               ),
@@ -1031,6 +1087,7 @@ const InvestorRow = memo(function InvestorRow({
   highlighted,
   docCount,
   onDocs,
+  onOpen,
 }: {
   inv: InvestorRowView;
   canManage: boolean;
@@ -1039,6 +1096,8 @@ const InvestorRow = memo(function InvestorRow({
   /** Sesi AE-264 — null = penonton bukan owner (tombol Dokumen disembunyikan). */
   docCount: number | null;
   onDocs: (p: { id: string; fullName: string }) => void;
+  /** Sesi AE-268 — buka halaman profil. */
+  onOpen: (id: string) => void;
   /** Sesi AE-68 — kalau true, row di-highlight 3 detik setelah save. */
   highlighted?: boolean;
 }) {
@@ -1054,7 +1113,14 @@ const InvestorRow = memo(function InvestorRow({
       )}
     >
       <div role="cell" className="order-1 min-w-0 px-3 lg:order-none lg:py-2">
-        <p className="truncate font-medium text-neutral-900">{inv.fullName}</p>
+        <button
+          type="button"
+          onClick={() => onOpen(inv.id)}
+          title="Lihat profil"
+          className="truncate text-left font-medium text-neutral-900 underline-offset-2 hover:text-mahakan-green-700 hover:underline focus-visible:underline focus-visible:outline-none"
+        >
+          {inv.fullName}
+        </button>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-neutral-500">
           {inv.occupation ? <span>{inv.occupation}</span> : null}
           {inv.nikMasked ? <span>NIK {inv.nikMasked}</span> : null}
@@ -1153,6 +1219,7 @@ function VirtualInvestorList({
   highlightedId,
   docCounts,
   onDocs,
+  onOpen,
 }: {
   investors: InvestorRowView[];
   canManage: boolean;
@@ -1162,6 +1229,7 @@ function VirtualInvestorList({
   /** Sesi AE-264 — null = bukan owner, tombol Dokumen disembunyikan. */
   docCounts: Record<string, number> | null;
   onDocs: (p: { id: string; fullName: string }) => void;
+  onOpen: (id: string) => void;
 }) {
   const parentRef = useRef<HTMLDivElement>(null);
   const virtualizer = useVirtualizer({
@@ -1240,6 +1308,7 @@ function VirtualInvestorList({
                   onDelete={onDelete}
                   docCount={docCounts ? docCounts[inv.id] ?? 0 : null}
                   onDocs={onDocs}
+                  onOpen={onOpen}
                   highlighted={highlightedId === inv.id}
                 />
               </div>

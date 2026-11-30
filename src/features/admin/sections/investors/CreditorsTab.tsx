@@ -49,6 +49,7 @@ import { ConvertInvestorToCreditorModal } from "./ConvertInvestorToCreditorModal
 import { CreditorFormModal } from "./CreditorFormModal";
 import { CreditorImportWizard } from "./CreditorImportWizard";
 import { CreditorRepaymentModal } from "./CreditorRepaymentModal";
+import { HolderProfile } from "./HolderProfile";
 import { INTEREST_PERIOD_LABEL } from "./labels";
 import { PartyDocsButton, PartyDocsModal } from "./PartyDocsModal";
 import { countPartyDocuments, isOk as isDocOk } from "@/features/party-documents";
@@ -90,6 +91,8 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
   const [submitting, setSubmitting] = useState(false);
   const [convertOpen, setConvertOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  /* Sesi AE-268 — profil per kreditur; null = daftar. */
+  const [profileId, setProfileId] = useState<string | null>(null);
 
   const creditorsQuery = useQuery({
     queryKey: ["admin", "creditors", statusFilter],
@@ -182,6 +185,28 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
     setReverseTarget(null);
     setReverseReason("");
     refreshAll();
+  }
+
+  const profileC = profileId ? creditors.find((c) => c.id === profileId) : undefined;
+  if (profileC) {
+    return (
+      <>
+        <HolderProfile
+          kind="creditor"
+          person={profileC}
+          onBack={() => setProfileId(null)}
+          docCount={canDocs ? docCounts.data?.[profileC.id] ?? 0 : null}
+          onDocs={setDocsFor}
+        />
+        <PartyDocsModal
+          open={docsFor !== null}
+          partyType="creditor"
+          party={docsFor}
+          onClose={() => setDocsFor(null)}
+          onChanged={() => void docCounts.refetch()}
+        />
+      </>
+    );
   }
 
   return (
@@ -348,7 +373,14 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
                   render: (c) => (
                     <>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-medium text-neutral-900">{c.fullName}</span>
+                        <button
+                          type="button"
+                          onClick={() => setProfileId(c.id)}
+                          title="Lihat profil"
+                          className="text-left font-medium text-neutral-900 underline-offset-2 hover:text-mahakan-green-700 hover:underline focus-visible:underline focus-visible:outline-none"
+                        >
+                          {c.fullName}
+                        </button>
                         {c.convertedFromInvestorAt ? (
                           <Badge
                             variant="neutral"
