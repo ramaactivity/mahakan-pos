@@ -179,6 +179,10 @@ export const profitDistributionLines = pgTable(
   "profit_distribution_lines",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    /* Sesi AE-268 — hard rule 7; backfilled from the parent distribution. */
+    outletId: uuid("outlet_id")
+      .notNull()
+      .references(() => outlets.id),
     distributionId: uuid("distribution_id")
       .notNull()
       .references(() => profitDistributions.id, { onDelete: "cascade" }),
@@ -210,6 +214,11 @@ export const profitDistributionLines = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (t) => [
     index("idx_dist_lines_distribution").on(t.distributionId),

@@ -421,6 +421,7 @@ export async function computeDistributionForPeriod(
 
       const lineRows = [
         ...result.perInvestor.map((l) => ({
+          outletId: session.user.outletId,
           distributionId: inserted.id,
           holderType: "investor" as const,
           holderId: l.id,
@@ -429,6 +430,7 @@ export async function computeDistributionForPeriod(
           amountRupiah: l.amount,
         })),
         ...result.perPengelola.map((l) => ({
+          outletId: session.user.outletId,
           distributionId: inserted.id,
           holderType: "pengelola" as const,
           holderId: l.id,

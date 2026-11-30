@@ -102,6 +102,13 @@ export const capitalMovements = pgTable(
       .notNull()
       .defaultNow(),
     createdBy: uuid("created_by").references(() => users.id),
+    /* Sesi AE-268 — hard rule 7 (every table: updated_at + deleted_at).
+     * $onUpdate stamps every Drizzle update (e.g. setting reversedAt). */
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (t) => [
     /* Covering index untuk balance query: WHERE holder + ORDER BY date. */
