@@ -1193,6 +1193,11 @@ export async function convertInvestorToCreditor(
         .set({
           status: "exited",
           sharePct: "0.0000",
+          /* Sesi AE-268 — jurnal di bawah memindahkan `principal` dari 3101
+           * ke 2150, jadi modal di modul ikut berkurang sebesar itu. Dulu
+           * tetap utuh (Siti Salsabila: Rp 5 jt padahal sudah jadi hutang).
+           * Sisa (kalau pokok < modal) tetap modal investor, sama dgn GL. */
+          modalDisetor: inv.modalDisetor - principal,
           exitedAt: new Date(),
           exitReason: v.exitReason,
           updatedAt: new Date(),
