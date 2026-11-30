@@ -130,7 +130,7 @@ function FactsStrip(props: HolderProfileProps) {
           {
             label: "Sisa hutang",
             value: formatRupiah(props.person.principalOutstanding),
-            tone: props.person.principalOutstanding > 0 ? "text-warning-500" : undefined,
+            tone: props.person.principalOutstanding > 0 ? "text-warning-700" : undefined,
           },
           { label: "Pokok sudah dibayar", value: formatRupiah(props.person.totalPaidPrincipal) },
           { label: "Bunga sudah dibayar", value: formatRupiah(props.person.totalPaidInterest) },
@@ -196,7 +196,7 @@ function PersonDetails(props: HolderProfileProps) {
           {p.bankAccountHolderName ? <span className="block text-neutral-500">a.n. {p.bankAccountHolderName}</span> : null}
         </span>
       ) : (
-        <span className="text-warning-500">Belum diisi</span>
+        <span className="text-warning-700">Belum diisi</span>
       ),
     ],
   );

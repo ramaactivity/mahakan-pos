@@ -150,6 +150,28 @@ Per impeccable's rule: pure gray (`oklch(50% 0 0)`) feels lifeless next to a col
 | `info-500` | `#2563EB` | Info, in-progress states |
 | `info-100` | `#DBEAFE` | Info background |
 
+**Full scale (added 2026-11-30, session AE-268).** Each semantic color now has
+50–900 in `src/app/globals.css`. Before this only 100/500 (+`danger-600`)
+existed, so ~600 class usages such as `text-warning-700` or `border-danger-300`
+rendered with no color at all. The original stops are unchanged. Note the
+offset: here `500` = Tailwind 600 and `danger-600` = red-700, so the whole
+scale is shifted the same way (400 = TW 500, 600 = TW 700 … 900 = TW 950).
+
+| Stop | success | warning | danger | info | Typical use |
+|---|---|---|---|---|---|
+| 50 | `#F0FDF4` | `#FFFBEB` | `#FEF2F2` | `#EFF6FF` | Faint panel background |
+| 100 | `#DCFCE7` | `#FEF3C7` | `#FEE2E2` | `#DBEAFE` | Badge / tint background |
+| 200 | `#BBF7D0` | `#FDE68A` | `#FECACA` | `#BFDBFE` | Soft border |
+| 300 | `#86EFAC` | `#FCD34D` | `#FCA5A5` | `#93C5FD` | Border |
+| 400 | `#22C55E` | `#F59E0B` | `#EF4444` | `#3B82F6` | Icon, bar fill |
+| 500 | `#16A34A` | `#D97706` | `#DC2626` | `#2563EB` | Solid fill, large text |
+| 600 | `#15803D` | `#B45309` | `#B91C1C` | `#1D4ED8` | Small text on white |
+| 700 | `#166534` | `#92400E` | `#991B1B` | `#1E40AF` | Small text on tint background |
+| 800 | `#14532D` | `#78350F` | `#7F1D1D` | `#1E3A8A` | Strong text |
+| 900 | `#052E16` | `#451A03` | `#450A0A` | `#172554` | Darkest |
+
+Small text on white: use 600 or darker (amber `warning-500` is only ~3:1).
+
 **Status colors (POS specific):**
 
 | Status | Background | Text/Border |

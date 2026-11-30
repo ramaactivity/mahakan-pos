@@ -785,7 +785,7 @@ function DueDateCell({ dueDate, active }: { dueDate: string | null; active: bool
       {active && daysLeft < 0 ? (
         <span className="text-[11px] font-medium text-danger-600">Lewat {-daysLeft} hari</span>
       ) : active && daysLeft <= 30 ? (
-        <span className="text-[11px] font-medium text-warning-500">{daysLeft === 0 ? "Hari ini" : `${daysLeft} hari lagi`}</span>
+        <span className="text-[11px] font-medium text-warning-700">{daysLeft === 0 ? "Hari ini" : `${daysLeft} hari lagi`}</span>
       ) : null}
     </span>
   );
