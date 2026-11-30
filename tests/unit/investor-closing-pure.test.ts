@@ -40,3 +40,31 @@ describe("investor closing", () => {
     expect(buildClosingLines({ decision: "ikhlas", investorName: "A", modal: 0, bagiHasil: 0, debtOverride: null })).toEqual([]);
   });
 });
+
+import { matchPastedBagiHasil, parseRupiahText } from "@/features/investor-closing/closing-pure";
+
+describe("tempel bagi hasil dari spreadsheet", () => {
+  it("membaca format rupiah umum", () => {
+    expect(parseRupiahText("Rp 150.000")).toBe(150_000);
+    expect(parseRupiahText("150,000")).toBe(150_000);
+    expect(parseRupiahText("1.234.567,00")).toBe(1_234_567);
+    expect(parseRupiahText("Bagi hasil")).toBeNull();
+  });
+
+  it("cocok persis, lewati header, tidak menebak nama kembar", () => {
+    const people = [
+      { investorId: "a", fullName: "Aina Noor Ade Faradilla" },
+      { investorId: "b", fullName: "Devi Damayanti" },
+      { investorId: "c1", fullName: "Dian" },
+      { investorId: "c2", fullName: "DIAN" },
+    ];
+    const text = ["Nama\tBagi hasil 2024", "aina noor ade faradilla\tRp 150.000", "Devi Damayanti\t75000", "Dian\t10.000", "Orang Lain\t5.000"].join("\n");
+    const r = matchPastedBagiHasil(text, people);
+    expect(r.map((x) => [x.status, x.investorId, x.amount])).toEqual([
+      ["matched", "a", 150_000],
+      ["matched", "b", 75_000],
+      ["ambiguous", null, 10_000],
+      ["not_found", null, 5_000],
+    ]);
+  });
+});

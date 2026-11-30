@@ -162,6 +162,90 @@ export async function saveInvestorClosing(
   }
 }
 
+const bulkSchema = z
+  .array(
+    z.object({
+      investorId: z.uuid("Investor tidak valid"),
+      bagiHasil: z.number().int("Bagi hasil harus rupiah bulat").min(0, "Bagi hasil tidak boleh minus"),
+    }),
+  )
+  .min(1, "Tidak ada baris untuk disimpan")
+  .max(500, "Maksimal 500 baris sekali simpan");
+
+/**
+ * Sesi AE-268 — isi bagi hasil (data akhir 2024) banyak investor sekaligus
+ * dari tempelan spreadsheet. Hanya mengubah angka bagi hasil; keputusan
+ * tidak disentuh, baris yang sudah diproses dilewati.
+ */
+export async function bulkSetClosingBagiHasil(
+  items: Array<{ investorId: string; bagiHasil: number }>,
+): Promise<ApiResult<{ updated: number; skippedProcessed: number }>> {
+  const session = await requireSession();
+  if (!hasPermission(session.user.role, "investor.manage")) {
+    return fail("FORBIDDEN", "Hanya Owner yang dapat mengatur penutupan investor");
+  }
+  const parsed = bulkSchema.safeParse(items);
+  if (!parsed.success) {
+    return fail("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Isian tidak valid");
+  }
+  const outletId = session.user.outletId;
+  const ids = parsed.data.map((i) => i.investorId);
+  try {
+    const result = await db.transaction(async (tx) => {
+      const valid = await tx
+        .select({ id: investors.id })
+        .from(investors)
+        .where(and(eq(investors.outletId, outletId), inArray(investors.id, ids), isNull(investors.deletedAt)));
+      const validIds = new Set(valid.map((v) => v.id));
+      const existing = await tx
+        .select()
+        .from(investorClosings)
+        .where(and(inArray(investorClosings.investorId, ids), isNull(investorClosings.deletedAt)));
+      const byInvestor = new Map(existing.map((e) => [e.investorId, e]));
+      let updated = 0;
+      let skippedProcessed = 0;
+      for (const it of parsed.data) {
+        if (!validIds.has(it.investorId)) continue;
+        const ex = byInvestor.get(it.investorId);
+        if (ex?.processedAt) {
+          skippedProcessed += 1;
+          continue;
+        }
+        if (ex) {
+          await tx
+            .update(investorClosings)
+            .set({ bagiHasilAmount: it.bagiHasil, updatedBy: session.user.id })
+            .where(eq(investorClosings.id, ex.id));
+        } else {
+          await tx.insert(investorClosings).values({
+            outletId,
+            investorId: it.investorId,
+            bagiHasilAmount: it.bagiHasil,
+            createdBy: session.user.id,
+            updatedBy: session.user.id,
+          });
+        }
+        updated += 1;
+      }
+      return { updated, skippedProcessed };
+    });
+    await logAudit({
+      eventType: "investor_closing.save",
+      userId: session.user.id,
+      entityType: "investor",
+      entityId: null,
+      payload: {
+        summary: `Isi bagi hasil (s.d. akhir 2024) dari tempelan spreadsheet: ${result.updated} investor`,
+        context: { items: parsed.data, skippedProcessed: result.skippedProcessed },
+      },
+      metadata: { outletId, actorRole: session.user.role },
+    });
+    return ok(result);
+  } catch (e) {
+    return fail("DB_ERROR", logAndSanitize(e, "investorClosing.bulk", "Gagal menyimpan bagi hasil"));
+  }
+}
+
 const processSchema = z.object({
   investorId: z.uuid("Investor tidak valid"),
   entryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Tanggal tidak valid"),

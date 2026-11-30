@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Lock } from "lucide-react";
+import { ClipboardPaste, Copy, Lock } from "lucide-react";
 import {
   Badge,
   Button,
@@ -16,11 +16,17 @@ import {
   useConfirm,
 } from "@/components/ui";
 import {
+  bulkSetClosingBagiHasil,
   listInvestorClosings,
   processInvestorClosing,
   saveInvestorClosing,
 } from "@/features/investor-closing/actions";
-import { debtAmount, saldoAkhir } from "@/features/investor-closing/closing-pure";
+import {
+  debtAmount,
+  matchPastedBagiHasil,
+  saldoAkhir,
+  type PasteMatch,
+} from "@/features/investor-closing/closing-pure";
 import type { ClosingDecision, InvestorClosingRow } from "@/features/investor-closing/types";
 import { isOk } from "@/features/investors";
 import { formatRupiah } from "@/lib/format";
@@ -60,8 +66,10 @@ function buildMessage(r: Pick<InvestorClosingRow, "fullName" | "modal" | "bagiHa
     "",
     "Mahakan Coffee akan berhenti beroperasi dalam waktu dekat. Sebelum tutup, ini rangkuman investasi Kakak:",
     `• Modal awal: ${formatRupiah(r.modal)}`,
-    `• Bagi hasil yang sudah didapat: ${formatRupiah(r.bagiHasil)}`,
+    `• Bagi hasil sampai akhir 2024: ${formatRupiah(r.bagiHasil)}`,
     `• Total: ${formatRupiah(total)}`,
+    "",
+    "Tahun 2025 dan 2026 tidak ada bagi hasil karena Mahakan merugi lalu fokus pembenahan.",
     "",
     "Ada dua pilihan: diikhlaskan, atau dijadikan hutang yang akan kami cicil. Kakak pilih yang mana?",
   ].join("\n");
@@ -71,6 +79,7 @@ export function ClosingTab({ canManage }: { canManage: boolean }) {
   const qc = useQueryClient();
   const [filter, setFilter] = useState<Filter>("all");
   const [editing, setEditing] = useState<InvestorClosingRow | null>(null);
+  const [pasteOpen, setPasteOpen] = useState(false);
 
   const q = useQuery({
     queryKey: ["investor-closings"],
@@ -123,7 +132,8 @@ export function ClosingTab({ canManage }: { canManage: boolean }) {
       <div>
         <h2 className="text-lg font-semibold text-neutral-900">Penutupan Mahakan</h2>
         <p className="mt-1 max-w-3xl text-sm text-neutral-600">
-          Saldo akhir tiap investor = modal awal + bagi hasil yang sudah didapat. Isi bagi hasilnya, tanyakan ke
+          Saldo akhir tiap investor = modal awal + bagi hasil sampai akhir 2024 (tahun 2025 dan 2026 tidak ada
+          bagi hasil). Isi bagi hasilnya, tanyakan ke
           investor lewat <strong>Salin pesan</strong>, lalu catat pilihannya: diikhlaskan atau jadi hutang. Setelah
           diproses, investor keluar dan yang memilih hutang masuk ke tab Hutang Kreditur untuk dicicil.
         </p>
@@ -152,7 +162,8 @@ export function ClosingTab({ canManage }: { canManage: boolean }) {
         ))}
       </dl>
 
-      <div className="-mx-1 flex gap-1 overflow-x-auto px-1">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="-mx-1 flex min-w-0 gap-1 overflow-x-auto px-1">
         {FILTERS.map((f) => (
           <button
             key={f.key}
@@ -168,6 +179,12 @@ export function ClosingTab({ canManage }: { canManage: boolean }) {
             {f.label}
           </button>
         ))}
+      </div>
+      {canManage ? (
+        <Button variant="outline" size="sm" className="whitespace-nowrap" onClick={() => setPasteOpen(true)}>
+          <ClipboardPaste className="size-4" aria-hidden /> Tempel dari spreadsheet
+        </Button>
+      ) : null}
       </div>
 
       {q.isLoading ? (
@@ -208,7 +225,7 @@ export function ClosingTab({ canManage }: { canManage: boolean }) {
             { key: "modal", label: "Modal awal", align: "right", className: "whitespace-nowrap tabular-nums", render: (r) => formatRupiah(r.modal) },
             {
               key: "bh",
-              label: "Bagi hasil",
+              label: "Bagi hasil s.d. 2024",
               align: "right",
               className: "whitespace-nowrap tabular-nums",
               render: (r) => (r.bagiHasil > 0 ? formatRupiah(r.bagiHasil) : <span className="text-neutral-400">—</span>),
@@ -247,6 +264,17 @@ export function ClosingTab({ canManage }: { canManage: boolean }) {
           )}
         />
       )}
+
+      {pasteOpen ? (
+        <PasteModal
+          rows={rows}
+          onClose={() => setPasteOpen(false)}
+          onSaved={() => {
+            refresh();
+            setPasteOpen(false);
+          }}
+        />
+      ) : null}
 
       {editing ? (
         <ClosingModal
@@ -326,7 +354,7 @@ function ClosingModal({
       title: `Proses penutupan ${row.fullName}?`,
       rows: [
         ["Modal awal", formatRupiah(row.modal)],
-        ["Bagi hasil", formatRupiah(bh)],
+        ["Bagi hasil s.d. 2024", formatRupiah(bh)],
         ["Keputusan", DECISION[decision].label],
         ...(decision === "hutang" ? ([["Masuk daftar kreditur", formatRupiah(finalDebt)]] as [string, string][]) : []),
         ["Tanggal", entryDate],
@@ -399,7 +427,7 @@ function ClosingModal({
             <dd className="font-semibold tabular-nums">{formatRupiah(row.modal)}</dd>
           </div>
           <div>
-            <dt className="text-xs text-neutral-500">Bagi hasil</dt>
+            <dt className="text-xs text-neutral-500">Bagi hasil s.d. 2024</dt>
             <dd className="font-semibold tabular-nums">{formatRupiah(bh)}</dd>
           </div>
           <div>
@@ -409,13 +437,13 @@ function ClosingModal({
         </dl>
 
         <NumericInput
-          label="Bagi hasil yang sudah didapat"
+          label="Bagi hasil sampai akhir 2024"
           prefix="Rp"
           value={bagiHasil}
           onChange={setBagiHasil}
           placeholder="0"
           disabled={locked}
-          hint="Bagi hasil yang jadi hak investor dan belum dibayar tunai. Yang sudah pernah ditransfer jangan dimasukkan, supaya tidak terbayar dua kali."
+          hint="Dari data akhir 2024 (2025–2026 tidak ada bagi hasil). Isi yang belum dibayar tunai; yang sudah pernah ditransfer jangan dimasukkan, supaya tidak terbayar dua kali."
         />
 
         <fieldset disabled={locked}>
@@ -479,6 +507,130 @@ function ClosingModal({
         ) : null}
       </div>
       {dialog}
+    </Modal>
+  );
+}
+
+const PASTE_STATUS: Record<PasteMatch["status"], string> = {
+  matched: "",
+  not_found: "Nama tidak ditemukan",
+  ambiguous: "Nama dipakai lebih dari satu investor — isi lewat Atur",
+  no_amount: "Nominal tidak terbaca",
+};
+
+/** Sesi AE-268 — isi bagi hasil banyak investor sekaligus dari Sheets. */
+function PasteModal({
+  rows,
+  onClose,
+  onSaved,
+}: {
+  rows: InvestorClosingRow[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const open = rows.filter((r) => !r.processedAt && r.decision !== "owner");
+  const byId = new Map(rows.map((r) => [r.investorId, r]));
+  const matches = useMemo(
+    () => (text.trim() ? matchPastedBagiHasil(text, open.map((r) => ({ investorId: r.investorId, fullName: r.fullName }))) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [text, rows],
+  );
+  const good = matches.filter((m) => m.status === "matched");
+  const dupIds = good.map((m) => m.investorId).filter((id, i, a) => a.indexOf(id) !== i);
+  const bad = matches.filter((m) => m.status !== "matched");
+
+  async function save() {
+    if (busy || good.length === 0) return;
+    if (dupIds.length > 0) {
+      setErr("Ada nama yang muncul dua kali di tempelan. Hapus salah satu dulu.");
+      return;
+    }
+    setBusy(true);
+    setErr(null);
+    const res = await bulkSetClosingBagiHasil(good.map((m) => ({ investorId: m.investorId as string, bagiHasil: m.amount })));
+    setBusy(false);
+    if (!isOk(res)) {
+      setErr(res.error.message);
+      return;
+    }
+    toast.success(
+      `Bagi hasil ${res.data.updated} investor disimpan${res.data.skippedProcessed ? `, ${res.data.skippedProcessed} dilewati karena sudah diproses` : ""}`,
+    );
+    onSaved();
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Tempel bagi hasil dari spreadsheet"
+      description="Salin dua kolom dari data akhir 2024 — Nama dan Bagi hasil — lalu tempel di sini."
+      size="lg"
+      footer={
+        <>
+          {err ? (
+            <p role="alert" className="mr-auto max-w-sm text-sm font-medium text-danger-700">
+              {err}
+            </p>
+          ) : null}
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
+            Batal
+          </Button>
+          <Button onClick={() => void save()} loading={busy} disabled={good.length === 0}>
+            Simpan {good.length > 0 ? `${good.length} bagi hasil` : ""}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium text-neutral-900">Tempel di sini</span>
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            rows={6}
+            placeholder={"Aina Noor Ade Faradilla\t150000\nDevi Damayanti\t75000"}
+            className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 font-sans text-sm text-neutral-900 placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mahakan-green-500/40"
+          />
+          <span className="mt-1 block text-xs text-neutral-500">
+            Nama dicocokkan persis dengan daftar investor (huruf besar-kecil dan tanda baca diabaikan). Nama yang
+            tidak cocok tidak ditebak — isi lewat tombol Atur. Keputusan investor tidak berubah.
+          </span>
+        </label>
+
+        {matches.length > 0 ? (
+          <div className="overflow-hidden rounded-lg border border-neutral-200">
+            <p className="border-b border-neutral-200 bg-neutral-50 px-3 py-2 text-xs text-neutral-600">
+              {good.length} cocok{bad.length > 0 ? ` · ${bad.length} perlu dicek` : ""}
+            </p>
+            <ul className="max-h-72 divide-y divide-neutral-100 overflow-y-auto text-sm">
+              {matches.map((m) => {
+                const cur = m.investorId ? byId.get(m.investorId) : undefined;
+                return (
+                  <li key={m.line} className="flex items-start justify-between gap-3 px-3 py-2">
+                    <span className="min-w-0">
+                      <span className={cn("block truncate", m.status === "matched" ? "text-neutral-900" : "text-neutral-500")}>
+                        {cur?.fullName ?? m.name}
+                      </span>
+                      {m.status !== "matched" ? (
+                        <span className="block text-xs font-medium text-danger-700">{PASTE_STATUS[m.status]}</span>
+                      ) : cur && cur.bagiHasil > 0 && cur.bagiHasil !== m.amount ? (
+                        <span className="block text-xs text-warning-700">Menggantikan {formatRupiah(cur.bagiHasil)}</span>
+                      ) : null}
+                    </span>
+                    <span className="shrink-0 whitespace-nowrap tabular-nums font-medium">
+                      {m.status === "no_amount" ? "—" : formatRupiah(m.amount)}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : null}
+      </div>
     </Modal>
   );
 }

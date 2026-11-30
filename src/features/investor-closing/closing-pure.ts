@@ -61,3 +61,73 @@ export function buildClosingLines(input: {
   }
   return lines;
 }
+
+/* ── Tempel dari spreadsheet (bagi hasil s.d. akhir 2024) ── */
+
+/** "Rp 150.000" / "150,000" / "1.234.567,00" → 150000 / 150000 / 1234567. null kalau bukan angka. */
+export function parseRupiahText(raw: string): number | null {
+  let t = raw.replace(/rp/gi, "").replace(/\s/g, "");
+  // A cell with letters left (e.g. header "Bagi hasil 2024") is not an amount.
+  if (!/\d/.test(t) || /[a-z]/i.test(t)) return null;
+  // Drop 1–2 decimal digits after the LAST separator when another separator precedes it.
+  if (/[.,]\d{1,2}$/.test(t) && /[.,].*[.,]\d{1,2}$/.test(t)) t = t.replace(/[.,]\d{1,2}$/, "");
+  const digits = t.replace(/\D/g, "");
+  return digits ? Number(digits) : null;
+}
+
+export function normalizeName(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+export interface PasteMatch {
+  line: number;
+  name: string;
+  amount: number;
+  investorId: string | null;
+  /** matched | not_found | ambiguous | no_amount */
+  status: "matched" | "not_found" | "ambiguous" | "no_amount";
+}
+
+/**
+ * Tiap baris: nama lalu nominal (dipisah tab dari Sheets, atau ; / ,
+ * terakhir). Nama dicocokkan PERSIS setelah dinormalkan (huruf kecil, tanpa
+ * tanda baca). Nama yang cocok ke >1 investor TIDAK ditebak.
+ */
+export function matchPastedBagiHasil(
+  text: string,
+  people: Array<{ investorId: string; fullName: string }>,
+): PasteMatch[] {
+  const index = new Map<string, string[]>();
+  for (const p of people) {
+    const k = normalizeName(p.fullName);
+    index.set(k, [...(index.get(k) ?? []), p.investorId]);
+  }
+  const out: PasteMatch[] = [];
+  text.split(/\r?\n/).forEach((rawLine, i) => {
+    const line = rawLine.trim();
+    if (!line) return;
+    const cells = line.includes("\t") ? line.split("\t") : line.split(/;|\s{2,}/);
+    const cleaned = cells.map((c) => c.trim()).filter(Boolean);
+    if (cleaned.length < 2) {
+      out.push({ line: i + 1, name: line, amount: 0, investorId: null, status: "no_amount" });
+      return;
+    }
+    const amount = parseRupiahText(cleaned[cleaned.length - 1]);
+    const name = cleaned.slice(0, -1).join(" ");
+    if (amount === null) {
+      // Header row ("Nama | Bagi hasil 2024") — the amount cell has words: skip silently.
+      if (/[a-z]/i.test(cleaned[cleaned.length - 1].replace(/rp/gi, ""))) return;
+      out.push({ line: i + 1, name, amount: 0, investorId: null, status: "no_amount" });
+      return;
+    }
+    const hits = index.get(normalizeName(name)) ?? [];
+    out.push({
+      line: i + 1,
+      name,
+      amount,
+      investorId: hits.length === 1 ? hits[0] : null,
+      status: hits.length === 1 ? "matched" : hits.length > 1 ? "ambiguous" : "not_found",
+    });
+  });
+  return out;
+}
