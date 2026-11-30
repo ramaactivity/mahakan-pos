@@ -120,6 +120,10 @@ interface InvestorsSectionProps {
 
 export function InvestorsSection({ viewerRole }: InvestorsSectionProps) {
   const [tab, setTab] = useState<Tab>("investors");
+  /* Sesi AE-268 — klik tab yang sedang aktif = kembali ke daftar (menutup
+   * profil yang terbuka). Remount lewat key; daftar memakai cache jadi
+   * tidak berkedip. */
+  const [tabNonce, setTabNonce] = useState(0);
   const canManage = hasPermission(viewerRole, "investor.manage");
   const canManagePengelola = hasPermission(viewerRole, "pengelola.manage");
   const canApproveDistribution = hasPermission(
@@ -160,7 +164,10 @@ export function InvestorsSection({ viewerRole }: InvestorsSectionProps) {
           <button
             key={t.key}
             type="button"
-            onClick={() => setTab(t.key)}
+            onClick={() => {
+              if (t.key === tab) setTabNonce((n) => n + 1);
+              setTab(t.key);
+            }}
             className={cn(
               "min-h-11 shrink-0 whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium transition-colors",
               tab === t.key
@@ -173,6 +180,7 @@ export function InvestorsSection({ viewerRole }: InvestorsSectionProps) {
         ))}
       </div>
 
+      <div key={`${tab}-${tabNonce}`} className="contents">
       {tab === "investors" ? (
         <InvestorsTab canManage={canManage} canDocs={canDocs} />
       ) : tab === "pengelola" ? (
@@ -191,6 +199,7 @@ export function InvestorsSection({ viewerRole }: InvestorsSectionProps) {
       ) : (
         <ReportTab />
       )}
+      </div>
     </div>
   );
 }

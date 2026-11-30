@@ -32,6 +32,8 @@ type CommonProps = {
   /** null = viewer may not open documents. */
   docCount: number | null;
   onDocs: (p: { id: string; fullName: string }) => void;
+  /** Overrides the back button text when opened from another tab. */
+  backLabel?: string;
 };
 
 const ROLE_LABEL = { investor: "Investor", pengelola: "Pengelola", creditor: "Kreditur" } as const;
@@ -71,13 +73,13 @@ function dateLabel(iso: string | Date | null | undefined): string {
 }
 
 export function HolderProfile(props: HolderProfileProps & CommonProps) {
-  const { kind, person, onBack, docCount, onDocs } = props;
+  const { kind, person, onBack, docCount, onDocs, backLabel } = props;
   const status = STATUS[person.status] ?? { label: person.status, variant: "neutral" as const };
 
   return (
     <div className="space-y-5">
       <Button variant="ghost" size="sm" onClick={onBack} className="-ml-2">
-        <ArrowLeft className="size-4" aria-hidden /> {BACK_LABEL[kind]}
+        <ArrowLeft className="size-4" aria-hidden /> {backLabel ?? BACK_LABEL[kind]}
       </Button>
 
       <header className="flex flex-wrap items-start justify-between gap-3">

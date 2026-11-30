@@ -32,6 +32,7 @@ import {
 import { formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { WithdrawalModal } from "./WithdrawalModal";
+import { HolderProfile } from "./HolderProfile";
 
 /**
  * Sesi AE-80 — Tab "Saldo & Pencairan".
@@ -60,6 +61,8 @@ export function BalancesTab({ canManage }: BalancesTabProps) {
     useState<WithdrawalListRow | null>(null);
   const [reverseReason, setReverseReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  /* Sesi AE-268 — klik nama → profil (riwayat sebelum menarik saldo). */
+  const [profileId, setProfileId] = useState<string | null>(null);
 
   const investorsQuery = useQuery({
     queryKey: ["admin", "investors", "balances-tab"],
@@ -126,6 +129,20 @@ export function BalancesTab({ canManage }: BalancesTabProps) {
     setReverseTarget(null);
     setReverseReason("");
     refreshAll();
+  }
+
+  const profileInv = profileId ? investors.find((i) => i.id === profileId) : undefined;
+  if (profileInv) {
+    return (
+      <HolderProfile
+        kind="investor"
+        person={profileInv}
+        onBack={() => setProfileId(null)}
+        backLabel="Saldo & Pencairan"
+        docCount={null}
+        onDocs={() => {}}
+      />
+    );
   }
 
   return (
@@ -245,7 +262,14 @@ export function BalancesTab({ canManage }: BalancesTabProps) {
                   primary: true,
                   render: (inv) => (
                     <>
-                      <div className="font-medium text-neutral-900">{inv.fullName}</div>
+                      <button
+                        type="button"
+                        onClick={() => setProfileId(inv.id)}
+                        title="Lihat profil"
+                        className="text-left font-medium text-neutral-900 underline-offset-2 hover:text-mahakan-green-700 hover:underline focus-visible:underline focus-visible:outline-none"
+                      >
+                        {inv.fullName}
+                      </button>
                       {inv.bankName ? (
                         <div className="text-[11px] font-normal text-neutral-500">
                           {inv.bankName}
