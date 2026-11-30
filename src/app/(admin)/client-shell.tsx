@@ -7,6 +7,7 @@ import { RequireAuth } from "@/features/auth/RequireAuth";
 import { useSession } from "@/features/auth/SessionProvider";
 import { QueryProvider } from "@/features/_shared/QueryProvider";
 import { NotificationReminderBanner } from "@/features/push-notifications/NotificationReminderBanner";
+import { BooksCloseReminder } from "@/features/cogs/BooksCloseReminder";
 
 /**
  * Sesi AE-126 — Client shell untuk admin route group. Sebelumnya inline
@@ -55,6 +56,8 @@ function AdminOuterShell({ children }: { children: ReactNode }) {
       {/* Sesi AE-128 — push notif reminder banner. Self-managed visibility
        * (hide kalau sudah subscribed / snoozed / browser unsupported). */}
       <NotificationReminderBanner />
+      {/* Pengingat / pemberitahuan tutup buku HPP (30 Nov 2026). */}
+      <BooksCloseReminder />
       {children}
     </div>
   );

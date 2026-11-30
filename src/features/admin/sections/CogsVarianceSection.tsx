@@ -37,6 +37,7 @@ import {
 import { Lock, LockOpen } from "lucide-react";
 import { Modal } from "@/components/ui";
 import { currentJakartaMonth } from "@/lib/date";
+import { COGS_YM_HANDOFF_KEY } from "@/features/cogs/BooksCloseReminder";
 import { displayUnit } from "@/lib/unit-conversion";
 import { formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -48,9 +49,17 @@ import { getOwnOutlet } from "@/features/outlets";
 type TabKey = "opname" | "variance" | "cogs";
 
 export function CogsVarianceSection() {
-  const [ym, setYm] = useState<string>(currentJakartaMonth());
+  /* Popup tutup buku menitipkan bulan yang perlu ditutup lewat sessionStorage. */
+  const [handoffYm] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    const v = sessionStorage.getItem(COGS_YM_HANDOFF_KEY);
+    if (v) sessionStorage.removeItem(COGS_YM_HANDOFF_KEY);
+    return v && /^\d{4}-\d{2}$/.test(v) ? v : null;
+  });
+  const [ym, setYm] = useState<string>(handoffYm ?? currentJakartaMonth());
   // Sesi AE-173 — default ke Stock Opname (gaya Little Sindbad "Persediaan").
-  const [tab, setTab] = useState<TabKey>("opname");
+  /* Datang dari popup tutup buku → langsung tab COGS, tempat tombol Tutup Periode. */
+  const [tab, setTab] = useState<TabKey>(handoffYm ? "cogs" : "opname");
   // Variance Cost butuh deduksi resep → sembunyikan saat mode periodic.
   const [showVariance, setShowVariance] = useState(true);
   const [report, setReport] = useState<CogsReport | null>(null);

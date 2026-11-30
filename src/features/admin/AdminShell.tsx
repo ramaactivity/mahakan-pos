@@ -177,6 +177,7 @@ const VALID_SECTIONS: ReadonlySet<AdminSection> = new Set([
   "dashboard",
   "approvals",
   "menu",
+  "cogs_variance",
   "inventory",
   "suppliers",
   "purchase_requests",

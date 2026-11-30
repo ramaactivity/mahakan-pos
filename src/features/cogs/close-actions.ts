@@ -101,6 +101,83 @@ export async function fetchCogsPeriodCloseStatus(
   });
 }
 
+/* Pengingat tutup buku (popup Back Office, 30 Nov 2026). Bulan pertama metode
+ * HPP periodik = Agustus 2026 (AE-260); sebelum itu tidak pernah ditutup lewat
+ * menu ini, jadi tidak diingatkan. */
+const PERIODIC_FIRST_YM = "2026-08";
+const RECENT_CLOSE_DAYS = 14;
+
+export interface BooksCloseReminder {
+  /** Bulan yang sudah berakhir tapi belum ditutup, urut dari yang terlama. */
+  pending: Array<{ ym: string; opnameReady: boolean }>;
+  /** Tutup periode terakhir dalam 14 hari ini (untuk pemberitahuan sekali). */
+  recent: {
+    ym: string;
+    closedAt: string;
+    closedByName: string | null;
+    adjustmentTotal: number;
+  } | null;
+}
+
+export async function fetchBooksCloseReminder(): Promise<
+  ApiResult<BooksCloseReminder>
+> {
+  const session = await auth();
+  if (!session) return fail("UNAUTHORIZED", "Sesi expired");
+  if (!hasPermission(session.user.role, "accounting.report.view")) {
+    return fail("FORBIDDEN", "Tidak punya akses");
+  }
+  const outletId = session.user.outletId;
+  const currentYm = todayJakarta().slice(0, 7);
+
+  const closesRes = await db.execute<{
+    period_ym: string;
+    closed_at: string;
+    adjustment_total: string;
+    name: string | null;
+  }>(sql`
+    SELECT c.period_ym, c.closed_at::text, c.adjustment_total::text, u.name
+    FROM cogs_period_closes c
+    LEFT JOIN users u ON u.id = c.closed_by
+    WHERE c.outlet_id = ${outletId}
+    ORDER BY c.closed_at DESC
+  `);
+  const closes = ((closesRes as unknown as { rows?: unknown[] }).rows ?? []) as Array<{
+    period_ym: string;
+    closed_at: string;
+    adjustment_total: string;
+    name: string | null;
+  }>;
+  const closedYms = new Set(closes.map((c) => c.period_ym));
+
+  const pendingYms: string[] = [];
+  for (let ym = PERIODIC_FIRST_YM; ym < currentYm; ) {
+    if (!closedYms.has(ym)) pendingYms.push(ym);
+    const [y, m] = ym.split("-").map(Number);
+    ym = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+  }
+  const pending: BooksCloseReminder["pending"] = [];
+  for (const ym of pendingYms) {
+    const report = await getCogsReport({ outletId, ym });
+    pending.push({ ym, opnameReady: report.usageComputable });
+  }
+
+  const last = closes[0];
+  const recent =
+    last &&
+    Date.now() - new Date(last.closed_at).getTime() <
+      RECENT_CLOSE_DAYS * 86_400_000
+      ? {
+          ym: last.period_ym,
+          closedAt: last.closed_at,
+          closedByName: last.name,
+          adjustmentTotal: Number(last.adjustment_total),
+        }
+      : null;
+
+  return ok({ pending, recent });
+}
+
 export async function closeCogsPeriod(
   ym: string,
 ): Promise<ApiResult<CogsPeriodCloseResult>> {
