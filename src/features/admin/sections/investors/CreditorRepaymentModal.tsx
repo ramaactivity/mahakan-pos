@@ -175,7 +175,7 @@ export function CreditorRepaymentModal({
       if (!pengelolaId)
         return { ok: false, message: "Pilih pengelola yang membayar" };
     } else if (!bankAccountId) {
-      return { ok: false, message: "Pilih bank sumber" };
+      return { ok: false, message: "Pilih rekening yang dipakai membayar" };
     }
     return { ok: true, message: "" };
   }, [
@@ -278,7 +278,7 @@ export function CreditorRepaymentModal({
       open={open}
       onClose={onClose}
       title={`Bayar Cicilan — ${creditor.fullName}`}
-      description={`Outstanding: ${formatRupiah(creditor.principalOutstanding)} dari pokok awal ${formatRupiah(creditor.principalOriginal)}`}
+      description={`Sisa hutang ${formatRupiah(creditor.principalOutstanding)} dari pokok awal ${formatRupiah(creditor.principalOriginal)}`}
       size="lg"
       footer={
         <>
@@ -323,13 +323,27 @@ export function CreditorRepaymentModal({
         </div>
 
         <div className="grid gap-3 md:grid-cols-2">
-          <NumericInput
-            label="Pokok Cicilan"
-            prefix="Rp"
-            value={principalAmount}
-            onChange={setPrincipalAmount}
-            placeholder="500.000"
-          />
+          <div>
+            <NumericInput
+              label="Pokok Cicilan"
+              prefix="Rp"
+              value={principalAmount}
+              onChange={setPrincipalAmount}
+              placeholder="500.000"
+            />
+            {/* Sesi AE-268 — "Lunasi": isi pokok sebesar sisa hutang. Lewat
+             * alur cicilan yang sama, jadi tidak ada logika uang baru. */}
+            {creditor.principalOutstanding > 0 &&
+            parsedPrincipal !== creditor.principalOutstanding ? (
+              <button
+                type="button"
+                onClick={() => setPrincipalAmount(String(creditor.principalOutstanding))}
+                className="mt-1.5 inline-flex min-h-8 items-center rounded-full border border-mahakan-green-700/30 px-3 text-xs font-medium text-mahakan-green-700 hover:bg-mahakan-green-50"
+              >
+                Lunasi semua ({formatRupiah(creditor.principalOutstanding)})
+              </button>
+            ) : null}
+          </div>
           <NumericInput
             label={`Bunga (${creditor.interestRatePct}% ${INTEREST_PERIOD_LABEL[creditor.interestPeriod] ?? creditor.interestPeriod})`}
             prefix="Rp"
@@ -383,7 +397,7 @@ export function CreditorRepaymentModal({
           ) : (
             <Select
               label="Dibayar dari rekening"
-              placeholder="— Pilih bank —"
+              placeholder="Pilih rekening"
               options={bankList
                 .filter((b) => b.isActive)
                 .map((b) => ({

@@ -290,7 +290,7 @@ export function CompanyBuybackModal({
 
             <Select
               label="Dibayar dari rekening"
-              placeholder="— Pilih bank —"
+              placeholder="Pilih rekening"
               options={bankList
                 .filter((b) => b.isActive)
                 .map((b) => ({

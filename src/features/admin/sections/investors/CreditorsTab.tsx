@@ -44,6 +44,7 @@ import {
 } from "@/features/creditors";
 import { formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { todayJakarta } from "@/lib/tz";
 import { ConvertInvestorToCreditorModal } from "./ConvertInvestorToCreditorModal";
 import { CreditorFormModal } from "./CreditorFormModal";
 import { CreditorImportWizard } from "./CreditorImportWizard";
@@ -379,7 +380,7 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
                   label: "Pokok Awal",
                   align: "right",
                   mono: true,
-                  className: "text-xs",
+                  className: "whitespace-nowrap text-xs",
                   render: (c) => formatRupiah(c.principalOriginal),
                 },
                 {
@@ -387,7 +388,7 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
                   label: "Sisa Hutang",
                   align: "right",
                   mono: true,
-                  className: "text-xs font-semibold text-warning-700",
+                  className: "whitespace-nowrap text-xs font-semibold text-warning-700",
                   render: (c) => formatRupiah(c.principalOutstanding),
                 },
                 {
@@ -395,8 +396,18 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
                   label: "Bunga",
                   align: "right",
                   className: "text-xs",
-                  render: (c) =>
-                    `${c.interestRatePct}% ${INTEREST_PERIOD_LABEL[c.interestPeriod] ?? c.interestPeriod}`,
+                  render: (c) => (
+                    <span className="whitespace-nowrap">
+                      {Number(c.interestRatePct)}%{" "}
+                      <span className="text-neutral-500">{INTEREST_PERIOD_LABEL[c.interestPeriod] ?? c.interestPeriod}</span>
+                    </span>
+                  ),
+                },
+                {
+                  key: "due",
+                  label: "Jatuh Tempo",
+                  className: "text-xs",
+                  render: (c) => <DueDateCell dueDate={c.dueDate} active={c.status === "active" && c.principalOutstanding > 0} />,
                 },
                 {
                   key: "status",
@@ -719,5 +730,31 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
       />
       {dialog}
     </div>
+  );
+}
+
+/** Sesi AE-268 — jatuh tempo + tanda kalau sudah lewat / tinggal ≤30 hari
+ * (hanya untuk hutang yang masih berjalan). Hari dihitung kalender WIB. */
+function DueDateCell({ dueDate, active }: { dueDate: string | null; active: boolean }) {
+  if (!dueDate) return <span className="text-neutral-400">—</span>;
+  const dayMs = 86_400_000;
+  const daysLeft = Math.round(
+    (Date.parse(`${dueDate}T00:00:00Z`) - Date.parse(`${todayJakarta()}T00:00:00Z`)) / dayMs,
+  );
+  const label = new Date(`${dueDate}T00:00:00+07:00`).toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  });
+  return (
+    <span className="inline-flex flex-col">
+      <span className="whitespace-nowrap">{label}</span>
+      {active && daysLeft < 0 ? (
+        <span className="text-[11px] font-medium text-danger-600">Lewat {-daysLeft} hari</span>
+      ) : active && daysLeft <= 30 ? (
+        <span className="text-[11px] font-medium text-warning-500">{daysLeft === 0 ? "Hari ini" : `${daysLeft} hari lagi`}</span>
+      ) : null}
+    </span>
   );
 }
