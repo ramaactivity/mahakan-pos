@@ -240,6 +240,9 @@ export const AUDIT_EVENT_TYPES = [
   "creditor.delete",
   /* Sesi AE-80 follow-up — convert investor → kreditur. */
   "creditor.convert_from_investor",
+  /* Sesi AE-268 — penutupan Mahakan. */
+  "investor_closing.save",
+  "investor_closing.process",
   "investor.convert_to_creditor",
   "creditor_repayment.post",
   "creditor_repayment.reverse",

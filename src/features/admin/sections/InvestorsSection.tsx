@@ -64,6 +64,7 @@ import { CapitalChangesReportView } from "./investors/CapitalChangesReportView";
 import { ExportWorkbookButton } from "./ExportWorkbookButton";
 import { downloadInvestorWorkbook } from "./investors/investor-export";
 import { MasterImportButton } from "./investors/MasterImportButton";
+import { ClosingTab } from "./investors/ClosingTab";
 import { HolderProfile } from "./investors/HolderProfile";
 import { WipeModuleButton } from "./investors/WipeModuleButton";
 import { InvestorFormModal } from "./investors/InvestorFormModal";
@@ -86,10 +87,13 @@ type Tab =
   | "balances"
   | "creditors"
   | "distribution"
-  | "report";
+  | "report"
+  | "closing";
 
 const TABS: Array<{ key: Tab; label: string }> = [
   { key: "investors", label: "Investor" },
+  /* Sesi AE-268 — penutupan Mahakan (investor saja). */
+  { key: "closing", label: "Penutupan" },
   { key: "pengelola", label: "Pengelola" },
   /* Sesi AE-80 — 3 tab baru. */
   { key: "share_transactions", label: "Mutasi Saham" },
@@ -196,6 +200,8 @@ export function InvestorsSection({ viewerRole }: InvestorsSectionProps) {
           canCompute={canCompute}
           canApprove={canApproveDistribution}
         />
+      ) : tab === "closing" ? (
+        <ClosingTab canManage={canManage} />
       ) : (
         <ReportTab />
       )}

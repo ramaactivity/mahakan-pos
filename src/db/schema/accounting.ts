@@ -268,6 +268,7 @@ export const journalEntries = pgTable(
          * yang baru di-create). Journal: Dr 3101 Modal Owner / Cr 2150
          * Hutang Kreditur senilai principalOriginal. */
         "investor_to_creditor_conversion",
+        "investor_closing",
         /* Sesi AE-180 — Hutang Internal (Talangan Owner/Pengelola).
          *
          * internal_debt_expense: talangan biaya — owner bayar pengeluaran

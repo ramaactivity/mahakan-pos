@@ -80,6 +80,8 @@ export type JournalSourceType =
   | "share_buyback_reversal"
   /* Sesi AE-80 follow-up — convert investor → kreditur. */
   | "investor_to_creditor_conversion"
+  /* Sesi AE-268 — penutupan Mahakan: investor diikhlaskan / jadi hutang. */
+  | "investor_closing"
   /* Sesi AE-180 — Hutang Internal (Talangan Owner/Pengelola). */
   | "internal_debt_expense"
   | "internal_debt_loan"
