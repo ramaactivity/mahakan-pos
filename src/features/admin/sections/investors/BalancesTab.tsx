@@ -18,6 +18,7 @@ import {
   EmptyCard,
   Input,
   Modal,
+  ResponsiveTable,
   Skeleton,
   toast,
 } from "@/components/ui";
@@ -231,92 +232,88 @@ export function BalancesTab({ canManage }: BalancesTabProps) {
               description="Tambahkan investor dulu di tab Investor."
             />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-neutral-50 text-xs uppercase text-neutral-500">
-                  <tr>
-                    <th className="px-3 py-2 text-left">Investor</th>
-                    <th className="px-3 py-2 text-right">Modal Disetor</th>
-                    <th className="px-3 py-2 text-right">% Saham</th>
-                    <th className="px-3 py-2 text-right">Saldo Bagi Hasil</th>
-                    {canManage ? (
-                      <th className="px-3 py-2 text-right">Aksi</th>
-                    ) : null}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-100">
-                  {[...investors]
-                    .sort(
-                      (a, b) =>
-                        (b.dividendBalance ?? 0) - (a.dividendBalance ?? 0),
-                    )
-                    .map((inv) => {
+            <ResponsiveTable
+              className="p-2 pointer:p-3"
+              rows={[...investors].sort(
+                (a, b) => (b.dividendBalance ?? 0) - (a.dividendBalance ?? 0),
+              )}
+              rowKey={(inv) => inv.id}
+              columns={[
+                {
+                  key: "name",
+                  label: "Investor",
+                  primary: true,
+                  render: (inv) => (
+                    <>
+                      <div className="font-medium text-neutral-900">{inv.fullName}</div>
+                      {inv.bankName ? (
+                        <div className="text-[11px] font-normal text-neutral-500">
+                          {inv.bankName}
+                          {inv.bankAccountNumber ? ` ...${inv.bankAccountNumber.slice(-4)}` : ""}
+                        </div>
+                      ) : (
+                        <div className="text-[11px] font-normal text-warning-700">Rekening belum diisi</div>
+                      )}
+                    </>
+                  ),
+                },
+                {
+                  key: "modal",
+                  label: "Modal Disetor",
+                  align: "right",
+                  mono: true,
+                  className: "text-xs",
+                  render: (inv) => formatRupiah(inv.modalDisetor),
+                },
+                {
+                  key: "share",
+                  label: "% Saham",
+                  align: "right",
+                  mono: true,
+                  className: "text-xs",
+                  render: (inv) => `${Number(inv.sharePct).toFixed(4)}%`,
+                },
+                {
+                  key: "balance",
+                  label: "Saldo Bagi Hasil",
+                  align: "right",
+                  mono: true,
+                  render: (inv) => {
+                    const balance = inv.dividendBalance ?? 0;
+                    return (
+                      <span
+                        className={cn(
+                          balance > 0 ? "font-semibold text-mahakan-green-700" : "text-neutral-400",
+                        )}
+                      >
+                        {formatRupiah(balance)}
+                      </span>
+                    );
+                  },
+                },
+              ]}
+              rowActions={
+                canManage
+                  ? (inv) => {
                       const balance = inv.dividendBalance ?? 0;
                       const eligible = balance >= MIN_WITHDRAWAL;
                       return (
-                        <tr key={inv.id} className="hover:bg-neutral-50">
-                          <td className="px-3 py-2">
-                            <div className="font-medium text-neutral-900">
-                              {inv.fullName}
-                            </div>
-                            {inv.bankName ? (
-                              <div className="text-[11px] text-neutral-500">
-                                {inv.bankName}
-                                {inv.bankAccountNumber
-                                  ? ` ...${inv.bankAccountNumber.slice(-4)}`
-                                  : ""}
-                              </div>
-                            ) : (
-                              <div className="text-[11px] text-warning-700">
-                                Rekening belum diisi
-                              </div>
-                            )}
-                          </td>
-                          <td className="px-3 py-2 text-right font-mono text-xs">
-                            {formatRupiah(inv.modalDisetor)}
-                          </td>
-                          <td className="px-3 py-2 text-right font-mono text-xs">
-                            {Number(inv.sharePct).toFixed(4)}%
-                          </td>
-                          <td
-                            className={cn(
-                              "px-3 py-2 text-right font-mono",
-                              balance > 0
-                                ? "font-semibold text-mahakan-green-700"
-                                : "text-neutral-400",
-                            )}
-                          >
-                            {formatRupiah(balance)}
-                          </td>
-                          {canManage ? (
-                            <td className="px-3 py-2 text-right">
-                              <Button
-                                size="sm"
-                                variant={eligible ? "primary" : "ghost"}
-                                disabled={!eligible}
-                                onClick={() =>
-                                  setWithdrawalTarget({
-                                    id: inv.id,
-                                    name: inv.fullName,
-                                    balance,
-                                  })
-                                }
-                                title={
-                                  eligible
-                                    ? "Tarik saldo"
-                                    : `Min ${formatRupiah(MIN_WITHDRAWAL)}`
-                                }
-                              >
-                                Tarik
-                              </Button>
-                            </td>
-                          ) : null}
-                        </tr>
+                        <Button
+                          size="sm"
+                          variant={eligible ? "primary" : "ghost"}
+                          disabled={!eligible}
+                          onClick={() =>
+                            setWithdrawalTarget({ id: inv.id, name: inv.fullName, balance })
+                          }
+                          title={eligible ? "Tarik saldo" : `Minimal ${formatRupiah(MIN_WITHDRAWAL)}`}
+                        >
+                          Tarik
+                        </Button>
                       );
-                    })}
-                </tbody>
-              </table>
-            </div>
+                    }
+                  : undefined
+              }
+            />
           )}
         </CardContent>
       </Card>
@@ -351,75 +348,73 @@ export function BalancesTab({ canManage }: BalancesTabProps) {
               description="Pencairan muncul di sini setelah ditarik lewat tombol Tarik."
             />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-neutral-50 text-xs uppercase text-neutral-500">
-                  <tr>
-                    <th className="px-3 py-2 text-left">Tanggal</th>
-                    <th className="px-3 py-2 text-left">Investor</th>
-                    <th className="px-3 py-2 text-right">Nominal</th>
-                    <th className="px-3 py-2 text-left">Bank</th>
-                    <th className="px-3 py-2 text-left">Status</th>
-                    {canManage ? (
-                      <th className="px-3 py-2 text-right">Aksi</th>
-                    ) : null}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-100">
-                  {withdrawals.map((w) => (
-                    <tr key={w.id} className="hover:bg-neutral-50">
-                      <td className="px-3 py-2 text-xs text-neutral-700">
-                        {new Date(w.occurredAt)
-                          .toLocaleString("id-ID", {
-                            dateStyle: "short",
-                            timeStyle: "short",
-                          })}
-                      </td>
-                      <td className="px-3 py-2">
-                        <span className="text-neutral-900">
-                          {w.investorName}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono text-xs">
-                        {formatRupiah(w.amount)}
-                      </td>
-                      <td className="px-3 py-2 text-xs text-neutral-600">
-                        {w.bankLabel}
-                      </td>
-                      <td className="px-3 py-2">
-                        <Badge
-                          variant={
-                            w.status === "posted" ? "success" : "neutral"
-                          }
-                        >
-                          {w.status === "posted" ? "Tercatat" : "Dibatalkan"}
-                        </Badge>
-                        {w.status === "reversed" && w.reversalReason ? (
-                          <div className="mt-0.5 text-[10px] text-neutral-500">
-                            {w.reversalReason}
-                          </div>
-                        ) : null}
-                      </td>
-                      {canManage ? (
-                        <td className="px-3 py-2 text-right">
-                          {w.status === "posted" ? (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => setReverseTarget(w)}
-                              className="text-danger-600 hover:bg-danger-100"
-                              title="Batalkan pencairan"
-                            >
-                              <RotateCcw className="size-3" aria-hidden />
-                            </Button>
-                          ) : null}
-                        </td>
+            <ResponsiveTable
+              className="p-2 pointer:p-3"
+              rows={withdrawals}
+              rowKey={(w) => w.id}
+              columns={[
+                {
+                  key: "name",
+                  label: "Investor",
+                  primary: true,
+                  render: (w) => (
+                    <>
+                      <span className="text-neutral-900">{w.investorName}</span>
+                      <div className="text-[11px] font-normal text-neutral-500">
+                        {new Date(w.occurredAt).toLocaleString("id-ID", {
+                          dateStyle: "short",
+                          timeStyle: "short",
+                        })}
+                      </div>
+                    </>
+                  ),
+                },
+                {
+                  key: "amount",
+                  label: "Nominal",
+                  align: "right",
+                  mono: true,
+                  className: "text-xs",
+                  render: (w) => formatRupiah(w.amount),
+                },
+                {
+                  key: "bank",
+                  label: "Dari rekening",
+                  className: "text-xs text-neutral-600",
+                  render: (w) => w.bankLabel,
+                },
+                {
+                  key: "status",
+                  label: "Status",
+                  render: (w) => (
+                    <>
+                      <Badge variant={w.status === "posted" ? "success" : "neutral"}>
+                        {w.status === "posted" ? "Tercatat" : "Dibatalkan"}
+                      </Badge>
+                      {w.status === "reversed" && w.reversalReason ? (
+                        <div className="mt-0.5 text-[10px] text-neutral-500">{w.reversalReason}</div>
                       ) : null}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                    </>
+                  ),
+                },
+              ]}
+              rowActions={
+                canManage
+                  ? (w) =>
+                      w.status === "posted" ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setReverseTarget(w)}
+                          className="text-danger-600 hover:bg-danger-100"
+                          title="Batalkan pencairan"
+                        >
+                          <RotateCcw className="size-3" aria-hidden />
+                        </Button>
+                      ) : null
+                  : undefined
+              }
+            />
           )}
         </CardContent>
       </Card>

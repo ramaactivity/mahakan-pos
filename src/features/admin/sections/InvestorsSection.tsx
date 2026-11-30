@@ -27,6 +27,7 @@ import {
   CardTitle,
   EmptyCard,
   Input,
+  ResponsiveTable,
   Select,
   Skeleton,
   toast,
@@ -562,7 +563,7 @@ function PengelolaTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
           value={formatRupiah(totalDividendYtd)}
           sub="Total dibagikan ke pengelola"
         />
-        <div className="flex items-end justify-end gap-2">
+        <div className="col-span-2 flex flex-wrap items-end justify-end gap-2 sm:col-span-1 [&_button]:whitespace-nowrap">
           {canManage ? (
             <>
               <Button
@@ -595,37 +596,91 @@ function PengelolaTab({ canManage, canDocs }: { canManage: boolean; canDocs: boo
           description="Tambahkan lewat tombol Tambah Pengelola, atau impor dari file."
         />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-neutral-200 bg-white shadow-sm">
-          <table className="w-full text-sm">
-            <thead className="bg-neutral-50 text-left text-neutral-600">
-              <tr>
-                <th className="px-3 py-2.5 font-semibold">Nama</th>
-                <th className="px-3 py-2.5 text-right font-semibold">
-                  Modal
-                </th>
-                <th className="px-3 py-2.5 font-semibold">Porsi Bagian Pengelola</th>
-                <th className="px-3 py-2.5 text-right font-semibold">
-                  Bagi Hasil Tahun Ini
-                </th>
-                <th className="px-3 py-2.5 font-semibold">Status</th>
-                <th className="px-3 py-2.5 text-right font-semibold">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-100">
-              {pengelolaList.map((p) => (
-                <PengelolaRow
-                  key={p.id}
-                  p={p}
-                  canManage={canManage}
-                  onEdit={setEditing}
-                  onDelete={handleDelete}
-                  docCount={canDocs ? docCounts.data?.[p.id] ?? 0 : null}
-                  onDocs={setDocsFor}
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ResponsiveTable
+          rows={pengelolaList}
+          rowKey={(p) => p.id}
+          columns={[
+            {
+              key: "name",
+              label: "Nama",
+              primary: true,
+              render: (p) => (
+                <>
+                  <p className="font-medium text-neutral-900">{p.fullName}</p>
+                  {p.email ? <p className="text-xs font-normal text-neutral-500">{p.email}</p> : null}
+                </>
+              ),
+            },
+            {
+              key: "modal",
+              label: "Modal",
+              align: "right",
+              className: "whitespace-nowrap tabular-nums font-semibold text-neutral-900",
+              render: (p) => formatRupiah(p.modalDisetor),
+            },
+            {
+              key: "share",
+              label: "Porsi Bagian Pengelola",
+              render: (p) => (
+                <div className="flex items-center gap-2">
+                  <div className="relative h-2 w-16 overflow-hidden rounded-full bg-neutral-200 xl:w-28">
+                    <div
+                      className="absolute inset-y-0 left-0 bg-amber-500 transition-all"
+                      style={{ width: `${Math.min(100, p.sharePct)}%` }}
+                    />
+                  </div>
+                  <span className="text-xs font-semibold tabular-nums text-amber-900">
+                    {p.sharePct.toFixed(2)}%
+                  </span>
+                </div>
+              ),
+            },
+            {
+              key: "ytd",
+              label: "Bagi Hasil Tahun Ini",
+              align: "right",
+              className: "whitespace-nowrap tabular-nums",
+              render: (p) =>
+                p.dividendYtd > 0 ? (
+                  <span className="font-medium text-emerald-700">{formatRupiah(p.dividendYtd)}</span>
+                ) : (
+                  <span className="text-neutral-400">—</span>
+                ),
+            },
+            { key: "status", label: "Status", render: (p) => <StatusBadge status={p.status} /> },
+          ]}
+          rowActions={
+            canManage || canDocs
+              ? (p) => (
+                  <div className="flex justify-end gap-1">
+                    {canDocs ? (
+                      <PartyDocsButton
+                        count={docCounts.data?.[p.id] ?? 0}
+                        name={p.fullName}
+                        onClick={() => setDocsFor({ id: p.id, fullName: p.fullName })}
+                      />
+                    ) : null}
+                    {canManage ? (
+                      <>
+                        <Button variant="ghost" size="sm" onClick={() => setEditing(p)} title="Ubah">
+                          <Pencil className="size-3.5" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => void handleDelete(p)}
+                          className="text-red-600 hover:bg-red-50"
+                          title="Hapus"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </Button>
+                      </>
+                    ) : null}
+                  </div>
+                )
+              : undefined
+          }
+        />
       )}
 
       <PengelolaFormModal
@@ -1186,97 +1241,6 @@ function VirtualInvestorList({
     </div>
   );
 }
-
-/* Sesi AE-63 phase2 P2.3 — Pengelola row (mirror InvestorRow memoization).
- * 5 row biasanya, tapi pattern konsisten + future-proof kalau owner tambah. */
-const PengelolaRow = memo(function PengelolaRow({
-  p,
-  canManage,
-  onEdit,
-  onDelete,
-  docCount,
-  onDocs,
-}: {
-  p: PengelolaWithStats;
-  canManage: boolean;
-  onEdit: (p: PengelolaWithStats) => void;
-  onDelete: (p: PengelolaWithStats) => void;
-  docCount: number | null;
-  onDocs: (p: { id: string; fullName: string }) => void;
-}) {
-  return (
-    <tr className="transition-colors hover:bg-neutral-50">
-      <td className="px-3 py-2">
-        <p className="font-medium text-neutral-900">{p.fullName}</p>
-        {p.email ? (
-          <p className="text-xs text-neutral-500">{p.email}</p>
-        ) : null}
-      </td>
-      <td className="px-3 py-2 text-right tabular-nums font-semibold text-neutral-900">
-        {formatRupiah(p.modalDisetor)}
-      </td>
-      <td className="px-3 py-2">
-        <div className="flex items-center gap-2">
-          <div className="relative h-2 w-28 overflow-hidden rounded-full bg-neutral-200">
-            <div
-              className="absolute inset-y-0 left-0 bg-gradient-to-r from-amber-400 to-amber-600 transition-all"
-              style={{ width: `${Math.min(100, p.sharePct)}%` }}
-            />
-          </div>
-          <span className="min-w-[50px] text-right text-xs font-semibold tabular-nums text-amber-900">
-            {p.sharePct.toFixed(2)}%
-          </span>
-        </div>
-      </td>
-      <td className="px-3 py-2 text-right tabular-nums">
-        {p.dividendYtd > 0 ? (
-          <span className="font-medium text-emerald-700">
-            {formatRupiah(p.dividendYtd)}
-          </span>
-        ) : (
-          <span className="text-neutral-400">—</span>
-        )}
-      </td>
-      <td className="px-3 py-2">
-        <StatusBadge status={p.status} />
-      </td>
-      <td className="px-3 py-2 text-right">
-        {canManage || docCount !== null ? (
-          <div className="flex justify-end gap-1">
-            {docCount !== null ? (
-              <PartyDocsButton
-                count={docCount}
-                name={p.fullName}
-                onClick={() => onDocs({ id: p.id, fullName: p.fullName })}
-              />
-            ) : null}
-            {canManage ? (
-            <>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => onEdit(p)}
-              title="Ubah"
-            >
-              <Pencil className="size-3.5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => onDelete(p)}
-              className="text-red-600 hover:bg-red-50"
-              title="Hapus"
-            >
-              <Trash2 className="size-3.5" />
-            </Button>
-            </>
-            ) : null}
-          </div>
-        ) : null}
-      </td>
-    </tr>
-  );
-});
 
 /** Sesi AE-268 — jujur saat gagal: jangan tampilkan "Belum ada …" kalau
  * sebenarnya datanya tidak terbaca. */

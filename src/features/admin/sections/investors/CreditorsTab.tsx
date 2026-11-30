@@ -26,6 +26,7 @@ import {
   EmptyCard,
   Input,
   Modal,
+  ResponsiveTable,
   Skeleton,
   toast,
   useConfirm,
@@ -334,129 +335,125 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
               description="Kreditur adalah orang yang meminjamkan uang ke Mahakan (bukan investor). Tambahkan kalau ada pinjaman, berbunga atau tidak."
             />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-neutral-50 text-xs uppercase text-neutral-500">
-                  <tr>
-                    <th className="px-3 py-2 text-left">Kreditur</th>
-                    <th className="px-3 py-2 text-right">Pokok Awal</th>
-                    <th className="px-3 py-2 text-right">Sisa Hutang</th>
-                    <th className="px-3 py-2 text-right">Bunga</th>
-                    <th className="px-3 py-2 text-left">Status</th>
-                    {showActions ? (
-                      <th className="px-3 py-2 text-right">Aksi</th>
-                    ) : null}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-100">
-                  {creditors.map((c) => (
-                    <tr key={c.id} className="hover:bg-neutral-50">
-                      <td className="px-3 py-2">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-medium text-neutral-900">
-                            {c.fullName}
-                          </span>
-                          {c.convertedFromInvestorAt ? (
-                            <Badge
-                              variant="neutral"
-                              className="gap-1 bg-mahakan-green-50 text-mahakan-green-700"
-                              title={`Dipindahkan dari investor pada ${new Date(c.convertedFromInvestorAt).toLocaleDateString("id-ID")}`}
-                            >
-                              <ArrowRightLeft className="size-2.5" /> Mantan investor
-                            </Badge>
-                          ) : c.linkedInvestorId ? (
-                            <Badge
-                              variant="neutral"
-                              className="gap-1 bg-neutral-100 text-neutral-700"
-                              title="Terhubung ke data investor orang yang sama"
-                            >
-                              <Link2 className="size-2.5" /> Juga investor
-                            </Badge>
-                          ) : null}
-                        </div>
-                        {c.bankName ? (
-                          <div className="text-[11px] text-neutral-500">
-                            {c.bankName} {c.bankAccountNumber}
-                          </div>
+            <ResponsiveTable
+              className="p-2 pointer:p-3"
+              rows={creditors}
+              rowKey={(c) => c.id}
+              columns={[
+                {
+                  key: "name",
+                  label: "Kreditur",
+                  primary: true,
+                  render: (c) => (
+                    <>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-medium text-neutral-900">{c.fullName}</span>
+                        {c.convertedFromInvestorAt ? (
+                          <Badge
+                            variant="neutral"
+                            className="gap-1 bg-mahakan-green-50 text-mahakan-green-700"
+                            title={`Dipindahkan dari investor pada ${new Date(c.convertedFromInvestorAt).toLocaleDateString("id-ID")}`}
+                          >
+                            <ArrowRightLeft className="size-2.5" /> Mantan investor
+                          </Badge>
+                        ) : c.linkedInvestorId ? (
+                          <Badge
+                            variant="neutral"
+                            className="gap-1 bg-neutral-100 text-neutral-700"
+                            title="Terhubung ke data investor orang yang sama"
+                          >
+                            <Link2 className="size-2.5" /> Juga investor
+                          </Badge>
                         ) : null}
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono text-xs">
-                        {formatRupiah(c.principalOriginal)}
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono text-xs font-semibold text-warning-700">
-                        {formatRupiah(c.principalOutstanding)}
-                      </td>
-                      <td className="px-3 py-2 text-right text-xs">
-                        {c.interestRatePct}% {INTEREST_PERIOD_LABEL[c.interestPeriod] ?? c.interestPeriod}
-                      </td>
-                      <td className="px-3 py-2">
-                        <Badge
-                          variant={
-                            c.status === "active"
-                              ? "warning"
-                              : c.status === "settled"
-                                ? "success"
-                                : "danger"
-                          }
-                        >
-                          {c.status === "active"
-                            ? "Aktif"
-                            : c.status === "settled"
-                              ? "Lunas"
-                              : "Macet"}
-                        </Badge>
-                      </td>
-                      {showActions ? (
-                        <td className="px-3 py-2 text-right">
-                          <div className="flex justify-end gap-1">
-                            {canDocs ? (
-                              <PartyDocsButton
-                                count={docCounts.data?.[c.id] ?? 0}
-                                name={c.fullName}
-                                onClick={() => setDocsFor({ id: c.id, fullName: c.fullName })}
-                              />
-                            ) : null}
-                            {canManage &&
-                            c.status === "active" &&
-                            c.principalOutstanding > 0 ? (
-                              <Button
-                                size="sm"
-                                variant="primary"
-                                onClick={() => setRepaymentTarget(c)}
-                                title="Bayar cicilan"
-                              >
-                                Cicil
-                              </Button>
-                            ) : null}
-                            {canManage ? (
-                              <>
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => setFormTarget(c)}
-                                  title="Ubah"
-                                >
-                                  <Pencil className="size-3" />
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => handleDelete(c)}
-                                  className="text-danger-600 hover:bg-danger-100"
-                                  title="Hapus"
-                                >
-                                  <Trash2 className="size-3" />
-                                </Button>
-                              </>
-                            ) : null}
-                          </div>
-                        </td>
+                      </div>
+                      {c.bankName ? (
+                        <div className="text-[11px] font-normal text-neutral-500">
+                          {c.bankName} {c.bankAccountNumber}
+                        </div>
                       ) : null}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                    </>
+                  ),
+                },
+                {
+                  key: "orig",
+                  label: "Pokok Awal",
+                  align: "right",
+                  mono: true,
+                  className: "text-xs",
+                  render: (c) => formatRupiah(c.principalOriginal),
+                },
+                {
+                  key: "out",
+                  label: "Sisa Hutang",
+                  align: "right",
+                  mono: true,
+                  className: "text-xs font-semibold text-warning-700",
+                  render: (c) => formatRupiah(c.principalOutstanding),
+                },
+                {
+                  key: "rate",
+                  label: "Bunga",
+                  align: "right",
+                  className: "text-xs",
+                  render: (c) =>
+                    `${c.interestRatePct}% ${INTEREST_PERIOD_LABEL[c.interestPeriod] ?? c.interestPeriod}`,
+                },
+                {
+                  key: "status",
+                  label: "Status",
+                  render: (c) => (
+                    <Badge
+                      variant={
+                        c.status === "active" ? "warning" : c.status === "settled" ? "success" : "danger"
+                      }
+                    >
+                      {c.status === "active" ? "Aktif" : c.status === "settled" ? "Lunas" : "Macet"}
+                    </Badge>
+                  ),
+                },
+              ]}
+              rowActions={
+                showActions
+                  ? (c) => (
+                      <div className="flex justify-end gap-1">
+                        {canDocs ? (
+                          <PartyDocsButton
+                            count={docCounts.data?.[c.id] ?? 0}
+                            name={c.fullName}
+                            onClick={() => setDocsFor({ id: c.id, fullName: c.fullName })}
+                          />
+                        ) : null}
+                        {canManage && c.status === "active" && c.principalOutstanding > 0 ? (
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            onClick={() => setRepaymentTarget(c)}
+                            title="Bayar cicilan"
+                          >
+                            Cicil
+                          </Button>
+                        ) : null}
+                        {canManage ? (
+                          <>
+                            <Button size="sm" variant="ghost" onClick={() => setFormTarget(c)} title="Ubah">
+                              <Pencil className="size-3" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => handleDelete(c)}
+                              className="text-danger-600 hover:bg-danger-100"
+                              title="Hapus"
+                            >
+                              <Trash2 className="size-3" />
+                            </Button>
+                          </>
+                        ) : null}
+                      </div>
+                    )
+                  : undefined
+              }
+            />
           )}
         </CardContent>
       </Card>
@@ -488,103 +485,113 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
               description="Tekan Cicil di baris kreditur aktif untuk mencatat pembayaran."
             />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-neutral-50 text-xs uppercase text-neutral-500">
-                  <tr>
-                    <th className="px-3 py-2 text-left">Tanggal</th>
-                    <th className="px-3 py-2 text-left">Kreditur</th>
-                    <th className="px-3 py-2 text-right">Pokok</th>
-                    <th className="px-3 py-2 text-right">Bunga</th>
-                    <th className="px-3 py-2 text-right">Total</th>
-                    {/* Sesi AE-208 — kolom Bank jadi Sumber Dana: bisa
-                     * rekening perusahaan atau talangan pengelola. */}
-                    <th className="px-3 py-2 text-left">Sumber Dana</th>
-                    <th className="px-3 py-2 text-left">Bukti</th>
-                    <th className="px-3 py-2 text-left">Status</th>
-                    {canManage ? (
-                      <th className="px-3 py-2 text-right">Aksi</th>
-                    ) : null}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-100">
-                  {repayments.map((r) => (
-                    <tr key={r.id} className="hover:bg-neutral-50">
-                      <td className="px-3 py-2 text-xs text-neutral-700">
+            <ResponsiveTable
+              className="p-2 pointer:p-3"
+              rows={repayments}
+              rowKey={(r) => r.id}
+              columns={[
+                {
+                  key: "name",
+                  label: "Kreditur",
+                  primary: true,
+                  render: (r) => (
+                    <>
+                      <span className="text-neutral-900">{r.creditorName}</span>
+                      <div className="text-[11px] font-normal text-neutral-500">
                         {new Date(r.occurredAt).toLocaleDateString("id-ID")}
-                      </td>
-                      <td className="px-3 py-2 text-neutral-900">
-                        {r.creditorName}
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono text-xs">
-                        {formatRupiah(r.principalAmount)}
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono text-xs text-danger-600">
-                        {r.interestAmount > 0
-                          ? formatRupiah(r.interestAmount)
-                          : "—"}
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono text-xs font-semibold">
-                        {formatRupiah(r.principalAmount + r.interestAmount)}
-                      </td>
-                      <td className="px-3 py-2 text-xs text-neutral-600">
-                        {r.fundingSource === "pengelola" ? (
-                          <span
-                            className="inline-flex items-center gap-1 text-mahakan-green-700"
-                            title={`Ditalangi uang pribadi ${r.paidByPengelolaName ?? "pengelola"} — modalnya naik ${formatRupiah(r.principalAmount + r.interestAmount)}`}
-                          >
-                            <UserRound className="size-3 shrink-0" aria-hidden />
-                            {r.paidByPengelolaName ?? "Pengelola"}{" "}
-                            <span className="text-neutral-500">(pribadi)</span>
-                          </span>
-                        ) : (
-                          (r.bankLabel || "—")
-                        )}
-                      </td>
-                      <td className="px-3 py-2 text-xs">
-                        {r.receiptImageUrl ? (
-                          <a
-                            href={r.receiptImageUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-mahakan-green-700 hover:underline"
-                          >
-                            <Paperclip className="size-3 shrink-0" aria-hidden />
-                            Lihat bukti
-                          </a>
-                        ) : (
-                          <span className="text-neutral-400">—</span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2">
-                        <Badge
-                          variant={
-                            r.status === "posted" ? "success" : "neutral"
-                          }
+                      </div>
+                    </>
+                  ),
+                },
+                {
+                  key: "principal",
+                  label: "Pokok",
+                  align: "right",
+                  mono: true,
+                  className: "text-xs",
+                  render: (r) => formatRupiah(r.principalAmount),
+                },
+                {
+                  key: "interest",
+                  label: "Bunga",
+                  align: "right",
+                  mono: true,
+                  className: "text-xs text-danger-600",
+                  render: (r) => (r.interestAmount > 0 ? formatRupiah(r.interestAmount) : "—"),
+                },
+                {
+                  key: "total",
+                  label: "Total",
+                  align: "right",
+                  mono: true,
+                  className: "text-xs font-semibold",
+                  render: (r) => formatRupiah(r.principalAmount + r.interestAmount),
+                },
+                /* Sesi AE-208 — sumber dana: rekening perusahaan atau talangan pengelola. */
+                {
+                  key: "source",
+                  label: "Sumber Dana",
+                  className: "text-xs text-neutral-600",
+                  render: (r) =>
+                    r.fundingSource === "pengelola" ? (
+                      <span
+                        className="inline-flex items-center gap-1 text-mahakan-green-700"
+                        title={`Ditalangi uang pribadi ${r.paidByPengelolaName ?? "pengelola"} — modalnya naik ${formatRupiah(r.principalAmount + r.interestAmount)}`}
+                      >
+                        <UserRound className="size-3 shrink-0" aria-hidden />
+                        {r.paidByPengelolaName ?? "Pengelola"}{" "}
+                        <span className="text-neutral-500">(pribadi)</span>
+                      </span>
+                    ) : (
+                      r.bankLabel || "—"
+                    ),
+                },
+                {
+                  key: "receipt",
+                  label: "Bukti",
+                  className: "text-xs",
+                  render: (r) =>
+                    r.receiptImageUrl ? (
+                      <a
+                        href={r.receiptImageUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-mahakan-green-700 hover:underline"
+                      >
+                        <Paperclip className="size-3 shrink-0" aria-hidden />
+                        Lihat bukti
+                      </a>
+                    ) : (
+                      <span className="text-neutral-400">—</span>
+                    ),
+                },
+                {
+                  key: "status",
+                  label: "Status",
+                  render: (r) => (
+                    <Badge variant={r.status === "posted" ? "success" : "neutral"}>
+                      {r.status === "posted" ? "Tercatat" : "Dibatalkan"}
+                    </Badge>
+                  ),
+                },
+              ]}
+              rowActions={
+                canManage
+                  ? (r) =>
+                      r.status === "posted" ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setReverseTarget(r)}
+                          className="text-danger-600 hover:bg-danger-100"
+                          title="Batalkan cicilan"
                         >
-                          {r.status === "posted" ? "Tercatat" : "Dibatalkan"}
-                        </Badge>
-                      </td>
-                      {canManage ? (
-                        <td className="px-3 py-2 text-right">
-                          {r.status === "posted" ? (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => setReverseTarget(r)}
-                              className="text-danger-600 hover:bg-danger-100"
-                              title="Batalkan cicilan"
-                            >
-                              <RotateCcw className="size-3" />
-                            </Button>
-                          ) : null}
-                        </td>
-                      ) : null}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                          <RotateCcw className="size-3" />
+                        </Button>
+                      ) : null
+                  : undefined
+              }
+            />
           )}
         </CardContent>
       </Card>

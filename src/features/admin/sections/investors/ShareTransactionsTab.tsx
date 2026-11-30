@@ -18,6 +18,7 @@ import {
   EmptyCard,
   Input,
   Modal,
+  ResponsiveTable,
   Skeleton,
   toast,
 } from "@/components/ui";
@@ -297,92 +298,99 @@ export function ShareTransactionsTab({ canManage }: ShareTransactionsTabProps) {
               description="Pindah saham antar investor, pembelian kembali, tambah modal, dan setoran awal akan muncul di sini."
             />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-neutral-50 text-xs uppercase text-neutral-500">
-                  <tr>
-                    <th className="px-3 py-2 text-left">Tanggal</th>
-                    <th className="px-3 py-2 text-left">Jenis</th>
-                    <th className="px-3 py-2 text-left">Dari → Ke</th>
-                    <th className="px-3 py-2 text-right">% Saham</th>
-                    <th className="px-3 py-2 text-right">Nominal</th>
-                    {/* Sesi AE-208 — bukti transfer buyback. */}
-                    <th className="px-3 py-2 text-left">Bukti</th>
-                    <th className="px-3 py-2 text-left">Status</th>
-                    {canManage ? (
-                      <th className="px-3 py-2 text-right">Aksi</th>
-                    ) : null}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-100">
-                  {transactions.map((t) => (
-                    <tr key={t.id}>
-                      <td className="px-3 py-2 text-xs text-neutral-700">
+            <ResponsiveTable
+              className="p-2 pointer:p-3"
+              rows={transactions}
+              rowKey={(t) => t.id}
+              columns={[
+                {
+                  key: "who",
+                  label: "Dari → Ke",
+                  primary: true,
+                  render: (t) => (
+                    <>
+                      <span className="text-sm">
+                        {t.fromInvestorName ?? "—"} <span className="text-neutral-400">→</span>{" "}
+                        {t.toInvestorName ?? "(milik usaha)"}
+                      </span>
+                      <div className="text-[11px] font-normal text-neutral-500">
                         {new Date(t.occurredAt).toLocaleDateString("id-ID")}
-                      </td>
-                      <td className="px-3 py-2 text-xs">
-                        <Badge variant="neutral">{kindLabel(t.kind)}</Badge>
-                      </td>
-                      <td className="px-3 py-2 text-xs">
-                        {t.fromInvestorName ?? "—"}{" "}
-                        <span className="text-neutral-400">→</span>{" "}
-                        {t.toInvestorName ?? "(treasury)"}
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono text-xs">
-                        {Number(t.sharePctDelta).toFixed(4)}%
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono text-xs">
-                        {t.amountIdr > 0 ? formatRupiah(t.amountIdr) : "—"}
-                      </td>
-                      <td className="px-3 py-2 text-xs">
-                        {t.receiptImageUrl ? (
-                          <a
-                            href={t.receiptImageUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-mahakan-green-700 hover:underline"
-                          >
-                            <Paperclip className="size-3 shrink-0" aria-hidden />
-                            Lihat bukti
-                          </a>
-                        ) : (
-                          <span className="text-neutral-400">—</span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2">
-                        <Badge
-                          variant={
-                            t.status === "posted" ? "success" : "neutral"
-                          }
+                      </div>
+                    </>
+                  ),
+                },
+                {
+                  key: "kind",
+                  label: "Jenis",
+                  className: "text-xs",
+                  render: (t) => <Badge variant="neutral">{kindLabel(t.kind)}</Badge>,
+                },
+                {
+                  key: "pct",
+                  label: "% Saham",
+                  align: "right",
+                  mono: true,
+                  className: "text-xs",
+                  render: (t) => `${Number(t.sharePctDelta).toFixed(4)}%`,
+                },
+                {
+                  key: "amount",
+                  label: "Nominal",
+                  align: "right",
+                  mono: true,
+                  className: "text-xs",
+                  render: (t) => (t.amountIdr > 0 ? formatRupiah(t.amountIdr) : "—"),
+                },
+                /* Sesi AE-208 — bukti transfer buyback. */
+                {
+                  key: "receipt",
+                  label: "Bukti",
+                  className: "text-xs",
+                  render: (t) =>
+                    t.receiptImageUrl ? (
+                      <a
+                        href={t.receiptImageUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-mahakan-green-700 hover:underline"
+                      >
+                        <Paperclip className="size-3 shrink-0" aria-hidden />
+                        Lihat bukti
+                      </a>
+                    ) : (
+                      <span className="text-neutral-400">—</span>
+                    ),
+                },
+                {
+                  key: "status",
+                  label: "Status",
+                  render: (t) => (
+                    <Badge variant={t.status === "posted" ? "success" : "neutral"}>
+                      {t.status === "posted" ? "Tercatat" : "Dibatalkan"}
+                    </Badge>
+                  ),
+                },
+              ]}
+              rowActions={
+                canManage
+                  ? (t) =>
+                      t.status === "posted" ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setReverseTarget(t)}
+                          className="text-danger-600 hover:bg-danger-100"
+                          title="Kembalikan saham ke posisi semula"
                         >
-                          {t.status === "posted" ? "Tercatat" : "Dibatalkan"}
-                        </Badge>
-                      </td>
-                      {canManage ? (
-                        <td className="px-3 py-2 text-right">
-                          {t.status === "posted" ? (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => setReverseTarget(t)}
-                              className="text-danger-600 hover:bg-danger-100"
-                              title="Kembalikan saham ke posisi semula"
-                            >
-                              <RotateCcw className="size-3" />
-                              Batalkan
-                            </Button>
-                          ) : (
-                            <span className="text-[11px] text-neutral-400">
-                              Sudah dibatalkan
-                            </span>
-                          )}
-                        </td>
-                      ) : null}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                          <RotateCcw className="size-3" />
+                          Batalkan
+                        </Button>
+                      ) : (
+                        <span className="text-[11px] text-neutral-400">Sudah dibatalkan</span>
+                      )
+                  : undefined
+              }
+            />
           )}
         </CardContent>
       </Card>
