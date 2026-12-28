@@ -486,7 +486,7 @@ export function DashboardHome({ user, onNavigate }: DashboardHomeProps) {
                           ? formatRupiah(value)
                           : String(value)
                       }
-                      labelFormatter={(label) => `Tanggal ${String(label)}`}
+                      labelFormatter={(label) => `Tanggal ${formatIndonesianDate(String(label))}`}
                     />
                     <Bar dataKey="revenue" fill="#3D7557" radius={[6, 6, 0, 0]} />
                   </BarChart>

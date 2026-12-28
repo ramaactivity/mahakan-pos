@@ -310,7 +310,7 @@ function RangeContent({ report }: { report: SalesRangeReport }) {
                     formatter={(value) =>
                       typeof value === "number" ? formatRupiah(value) : String(value)
                     }
-                    labelFormatter={(label) => String(label)}
+                    labelFormatter={(label) => formatIndonesianDate(String(label))}
                   />
                   <Line
                     type="monotone"
