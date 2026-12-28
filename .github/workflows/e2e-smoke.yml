@@ -27,8 +27,8 @@ on:
 jobs:
   smoke:
     name: Tier 1 smoke against prod
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    runs-on: ubuntu-24.04 # Playwright 1.60 has no build for 26.04 (ubuntu-latest)
+    timeout-minutes: 15
 
     steps:
       - name: Checkout
@@ -66,7 +66,7 @@ jobs:
         run: npx playwright install-deps chromium
 
       - name: Wait for prod cache warmup (post-deploy)
-        run: sleep 30
+        run: sleep 300 # a deploy takes ~4 min; 30s tested the previous version
 
       - name: Run Tier 1 smoke
         env:
