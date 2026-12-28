@@ -528,7 +528,7 @@ function BillRowItem({ row: r, onOpen }: { row: BillRow; onOpen: () => void }) {
       </td>
       <td className="px-3 py-2">
         <Badge variant={r.status === "paid" ? "paid" : "refunded"}>
-          {r.status === "paid" ? "Paid" : "Partial refund"}
+          {r.status === "paid" ? "Lunas" : "Refund sebagian"}
         </Badge>
       </td>
     </tr>

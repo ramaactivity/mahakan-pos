@@ -83,7 +83,7 @@ export function buildCogsCsv(rows: HppReportRow[], yyyymm: string): string {
         "Stock Akhir Total": row.stockAkhirCost,
         "HPP Qty": row.hppQty,
         "HPP Total": row.hppCost,
-        Status: row.partial ? "Partial" : "Akurat",
+        Status: row.partial ? "Sebagian" : "Akurat",
       });
     }
 

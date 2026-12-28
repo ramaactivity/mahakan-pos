@@ -262,7 +262,7 @@ export function EmployeeAdvancesSection() {
                     <th className="px-3 py-2 text-left font-medium">
                       Karyawan
                     </th>
-                    <th className="px-3 py-2 text-right font-medium">Amount</th>
+                    <th className="px-3 py-2 text-right font-medium">Nominal</th>
                     <th className="px-3 py-2 text-right font-medium">
                       Dicicil
                     </th>

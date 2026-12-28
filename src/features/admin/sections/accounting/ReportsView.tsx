@@ -467,13 +467,13 @@ function IncomeStatementTab() {
       fetchIncomeStatement({
         fromDate: range.from,
         toDate: range.to,
-        periodLabel: `${range.from} → ${range.to}`,
+        periodLabel: `${formatIndonesianDate(range.from)} → ${formatIndonesianDate(range.to)}`,
       }),
       prevRange
         ? fetchIncomeStatement({
             fromDate: prevRange.from,
             toDate: prevRange.to,
-            periodLabel: `${prevRange.from} → ${prevRange.to}`,
+            periodLabel: `${formatIndonesianDate(prevRange.from)} → ${formatIndonesianDate(prevRange.to)}`,
           })
         : Promise.resolve(null),
     ]);
@@ -858,7 +858,7 @@ function CashFlowTab() {
     const res = await fetchCashFlowStatement({
       fromDate: range.from,
       toDate: range.to,
-      periodLabel: `${range.from} → ${range.to}`,
+      periodLabel: `${formatIndonesianDate(range.from)} → ${formatIndonesianDate(range.to)}`,
     });
     setLoading(false);
     if (res.ok) setReport(res.data);
@@ -1438,8 +1438,8 @@ function LedgerAccountSummaryTable({
   if (summary.groups.length === 0) {
     return (
       <div className="rounded-md border border-dashed border-neutral-200 p-8 text-center text-sm text-neutral-500">
-        Belum ada akun bersaldo atau bermutasi di periode {range.from} s/d{" "}
-        {range.to}.
+        Belum ada akun bersaldo atau bermutasi di periode {formatIndonesianDate(range.from)} s/d{" "}
+        {formatIndonesianDate(range.to)}.
       </div>
     );
   }
@@ -1450,7 +1450,7 @@ function LedgerAccountSummaryTable({
         <p className="text-sm text-neutral-600">
           Total per akun — periode{" "}
           <span className="font-medium">
-            {range.from} s/d {range.to}
+            {formatIndonesianDate(range.from)} s/d {formatIndonesianDate(range.to)}
           </span>
           . Klik baris untuk lihat rincian buku besarnya.
         </p>

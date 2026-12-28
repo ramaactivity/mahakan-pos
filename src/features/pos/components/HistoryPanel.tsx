@@ -38,7 +38,7 @@ const STATUS_FILTERS: Array<{
 }> = [
   { value: "all", label: "Semua", icon: ListTree },
   { value: "paid", label: "Lunas", icon: CheckCheck },
-  { value: "open", label: "Open", icon: Hourglass },
+  { value: "open", label: "Belum Bayar", icon: Hourglass },
   { value: "voided", label: "Void", icon: XCircle },
   { value: "refunded", label: "Refund", icon: RotateCcw },
 ];
@@ -241,7 +241,7 @@ export function HistoryPanel({
             }
           />
           <StatCard
-            label="Open"
+            label="Belum Bayar"
             value={String(dashboard.open)}
             tone={dashboard.open > 0 ? "warning" : "muted"}
             icon={<Hourglass className="size-4" />}
@@ -634,7 +634,7 @@ function PaymentMethodChip({ trx }: { trx: Transaction }) {
 
 function StatusBadge({ status }: { status: TransactionStatus }) {
   if (status === "paid") return <Badge variant="paid">Lunas</Badge>;
-  if (status === "open") return <Badge variant="warning">Open</Badge>;
+  if (status === "open") return <Badge variant="warning">Belum Bayar</Badge>;
   if (status === "voided") return <Badge variant="voided">Void</Badge>;
   if (status === "partially_refunded")
     return <Badge variant="refunded">Refund Sebagian</Badge>;

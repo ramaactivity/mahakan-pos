@@ -165,9 +165,9 @@ function SettlementTotals({ report }: { report: DailySettlementReport }) {
         </table>
 
         <div className="mt-3 grid grid-cols-3 gap-3 text-xs">
-          <Stat label="Trx Paid" value={String(t.paidCount)} />
-          <Stat label="Voided" value={String(t.voidedCount)} />
-          <Stat label="Refunded" value={String(t.refundedCount)} />
+          <Stat label="Transaksi Lunas" value={String(t.paidCount)} />
+          <Stat label="Void" value={String(t.voidedCount)} />
+          <Stat label="Refund" value={String(t.refundedCount)} />
         </div>
       </section>
     </div>

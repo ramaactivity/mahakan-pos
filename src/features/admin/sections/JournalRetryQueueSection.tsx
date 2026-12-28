@@ -570,7 +570,7 @@ function QueueRowCard({
               </details>
               {row.resolvedAt ? (
                 <p className="text-[11px] text-mahakan-green-700">
-                  ✓ Resolved {formatDateTime(row.resolvedAt)} by{" "}
+                  ✓ Selesai {formatDateTime(row.resolvedAt)} oleh{" "}
                   {row.resolvedByName ?? "—"}
                   {row.resolvedJournalEntryId ? (
                     <>
@@ -582,13 +582,13 @@ function QueueRowCard({
               ) : null}
               {row.abandonedAt ? (
                 <p className="text-[11px] text-neutral-600">
-                  ✗ Abandoned {formatDateTime(row.abandonedAt)} by{" "}
+                  ✗ Diabaikan {formatDateTime(row.abandonedAt)} oleh{" "}
                   {row.abandonedByName ?? "—"} — {row.abandonedReason}
                 </p>
               ) : null}
               {row.lastRetryAt ? (
                 <p className="text-[11px] text-neutral-500">
-                  Last retry {formatDateTime(row.lastRetryAt)} by{" "}
+                  Terakhir dicoba {formatDateTime(row.lastRetryAt)} oleh{" "}
                   {row.lastRetryByName ?? "—"}
                 </p>
               ) : null}
@@ -655,7 +655,7 @@ function StatusBadge({
     return <Badge variant="warning">Menunggu</Badge>;
   }
   if (status === "resolved") {
-    return <Badge variant="success">Resolved</Badge>;
+    return <Badge variant="success">Selesai</Badge>;
   }
-  return <Badge variant="neutral">Abandoned</Badge>;
+  return <Badge variant="neutral">Diabaikan</Badge>;
 }

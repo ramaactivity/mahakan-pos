@@ -157,13 +157,13 @@ export function exportDailySalesPdf(
   );
   y = row(
     doc,
-    "Voided",
+    "Void",
     `${report.metrics.voidedCount} (${formatRupiah(report.metrics.voidedAmount)})`,
     y,
   );
   y = row(
     doc,
-    "Refunded",
+    "Refund",
     `${report.metrics.refundedCount} (${formatRupiah(report.metrics.refundedAmount)})`,
     y,
   );

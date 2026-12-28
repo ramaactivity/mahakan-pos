@@ -35,7 +35,7 @@ import { formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const STATUS_LABEL: Record<PurchaseRequestStatus, string> = {
-  open: "Open",
+  open: "Menunggu",
   partial: "Sebagian Diterima",
   completed: "Selesai",
   cancelled: "Dibatalkan",

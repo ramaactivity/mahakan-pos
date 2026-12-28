@@ -288,7 +288,7 @@ export function DashboardHome({ user, onNavigate }: DashboardHomeProps) {
           </h1>
           <p className="text-sm text-neutral-700">
             {isCurrentMonth
-              ? `Ringkasan operasional hari ini · ${report?.date ?? ""}`
+              ? `Ringkasan operasional hari ini · ${report ? formatIndonesianDate(report.date) : ""}`
               : `Ringkasan bulan ${mtdRange.label} · ${formatIndonesianDate(mtdRange.fromDate)} → ${formatIndonesianDate(mtdRange.toDate)}`}
           </p>
         </div>
@@ -1070,7 +1070,7 @@ function HrPayrollCard({
               ) : null}
             </div>
             <p className="text-xs text-neutral-500">
-              {period.periodStart} → {period.periodEnd}
+              {formatIndonesianDate(period.periodStart)} → {formatIndonesianDate(period.periodEnd)}
             </p>
             <p className="font-mono text-lg font-bold text-neutral-900">
               {formatRupiah(period.netPayTotal)}

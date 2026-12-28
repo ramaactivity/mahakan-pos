@@ -271,7 +271,7 @@ export function OrderQueuePanel({
     }
     if (!detail) {
       return {
-        label: "Loading…",
+        label: "Memuat…",
         aggregate: "pending",
         pendingCount: 0,
         inProgressCount: 0,

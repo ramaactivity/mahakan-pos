@@ -32,10 +32,10 @@ const CHANNEL_LABEL: Record<AggregatorChannel, string> = {
 };
 
 const STATUS_LABEL: Record<ReconciliationStatus, string> = {
-  open: "Open",
-  investigating: "Investigating",
-  resolved: "Resolved",
-  disputed: "Disputed",
+  open: "Belum dicek",
+  investigating: "Diperiksa",
+  resolved: "Selesai",
+  disputed: "Disengketakan",
 };
 
 const STATUS_COLOR: Record<ReconciliationStatus, string> = {

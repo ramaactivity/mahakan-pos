@@ -62,7 +62,7 @@ import {
   amountFromMinutes,
   resolveHourlyRates,
 } from "@/features/payroll/hourly-rate-pure";
-import { formatIndonesianDateTime } from "@/lib/date";
+import { formatIndonesianDate, formatIndonesianDateTime } from "@/lib/date";
 import { jakartaDateOf, monthEndJakarta, monthStartJakarta } from "@/lib/tz";
 import { cn } from "@/lib/utils";
 
@@ -582,7 +582,7 @@ export function PayrollSection({ viewerRole }: PayrollSectionProps) {
                           <Badge variant={status.variant}>{status.label}</Badge>
                         </div>
                         <div className="mt-1 font-mono text-[11px] text-neutral-600">
-                          {p.periodStart} → {p.periodEnd}
+                          {formatIndonesianDate(p.periodStart)} → {formatIndonesianDate(p.periodEnd)}
                         </div>
                         <div className="mt-0.5 flex items-center justify-between text-[11px] text-neutral-500">
                           <span>{p.lineCount} karyawan</span>
@@ -635,8 +635,8 @@ export function PayrollSection({ viewerRole }: PayrollSectionProps) {
                         </Badge>
                       </div>
                       <p className="mt-1 font-mono text-xs text-neutral-600">
-                        {selectedPeriod.periodStart} →{" "}
-                        {selectedPeriod.periodEnd}
+                        {formatIndonesianDate(selectedPeriod.periodStart)} →{" "}
+                        {formatIndonesianDate(selectedPeriod.periodEnd)}
                       </p>
                       {selectedPeriod.finalizedAt ? (
                         <p className="text-[11px] text-neutral-500">

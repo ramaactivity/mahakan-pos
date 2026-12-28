@@ -737,7 +737,7 @@ function Step1Picker({
                     : "bg-warning-50 text-warning-500",
                 )}
               >
-                {pr.status === "open" ? "Open" : "Sebagian"}
+                {pr.status === "open" ? "Menunggu" : "Sebagian"}
               </span>
             </div>
           </div>

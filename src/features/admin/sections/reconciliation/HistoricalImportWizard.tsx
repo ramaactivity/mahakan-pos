@@ -717,7 +717,7 @@ function Step4Done({
               ).
             </p>
             <p className="mt-1 text-neutral-500">
-              Range: {importResult.from} → {importResult.to}
+              Rentang: {formatIndonesianDate(importResult.from)} → {formatIndonesianDate(importResult.to)}
             </p>
           </div>
         ) : null}

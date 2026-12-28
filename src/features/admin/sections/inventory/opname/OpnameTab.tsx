@@ -473,7 +473,7 @@ export function OpnameTab({
           setCancelTargetId(null);
           setCancelReason("");
         }}
-        title="Cancel sesi opname?"
+        title="Batalkan sesi opname?"
         description="Sesi ditandai dibatalkan dan stok tidak berubah. Hasil hitungannya tetap disimpan untuk audit."
         size="sm"
         footer={

@@ -190,9 +190,9 @@ export function ShiftDetailModal({
         {/* Status + variance badge + Rebalance button */}
         <div className="flex flex-wrap items-center gap-2">
           {shift.status === "open" ? (
-            <Badge variant="success">Open</Badge>
+            <Badge variant="success">Berjalan</Badge>
           ) : (
-            <Badge variant="neutral">Closed</Badge>
+            <Badge variant="neutral">Ditutup</Badge>
           )}
           {shift.variance !== null ? (
             shift.variance === 0 ? (

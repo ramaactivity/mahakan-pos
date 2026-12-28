@@ -278,7 +278,7 @@ export function ConvertInvestorToCreditorModal({
                   Status
                 </p>
                 <p className="font-semibold text-neutral-900">
-                  {selected.status}
+                  {{ active: "Aktif", inactive: "Nonaktif", exited: "Keluar" }[selected.status]}
                 </p>
               </div>
             </div>

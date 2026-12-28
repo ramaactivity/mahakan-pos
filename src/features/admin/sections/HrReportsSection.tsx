@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useEffect, useState } from "react";
 import {
   BarChart3,
@@ -43,7 +44,7 @@ const STATUS_BADGE: Record<PayrollStatus, { variant: "warning" | "info" | "succe
   {
     draft: { variant: "warning", label: "Draft" },
     finalized: { variant: "info", label: "Final" },
-    paid: { variant: "success", label: "Paid" },
+    paid: { variant: "success", label: "Dibayar" },
   };
 
 function formatDuration(minutes: number): string {
@@ -570,7 +571,7 @@ export function HrReportsSection() {
                             {p.label}
                           </td>
                           <td className="px-4 py-3 font-mono text-xs text-neutral-700">
-                            {p.periodStart} → {p.periodEnd}
+                            {formatIndonesianDate(p.periodStart)} → {formatIndonesianDate(p.periodEnd)}
                           </td>
                           <td className="px-4 py-3">
                             <Badge variant={status.variant}>

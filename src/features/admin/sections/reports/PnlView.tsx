@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useEffect, useState, type ReactNode } from "react";
 import { Download, Lock } from "lucide-react";
 import { ReportExportButtons } from "./ReportExportButtons";
@@ -311,7 +312,7 @@ export function PnlView({ viewerRole }: PnlViewProps) {
                       Laba Bersih
                     </p>
                     <p className="text-xs text-mahakan-green-900/70">
-                      {report.period.from} — {report.period.to}
+                      {formatIndonesianDate(report.period.from)} — {formatIndonesianDate(report.period.to)}
                     </p>
                   </div>
                   <p

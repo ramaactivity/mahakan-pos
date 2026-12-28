@@ -1276,11 +1276,11 @@ function MonthlyFlowTable({
               },
               partial: {
                 cls: "bg-warning-50 text-warning-500",
-                label: "Partial",
+                label: "Sebagian",
               },
               no_baseline: {
                 cls: "bg-danger-100 text-danger-500",
-                label: "No baseline",
+                label: "Belum ada stok awal",
               },
             }[status];
             const sectionInfo = ing.section ? SECTION_BADGE[ing.section] : null;

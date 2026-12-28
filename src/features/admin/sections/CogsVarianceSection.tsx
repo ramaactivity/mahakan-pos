@@ -309,7 +309,7 @@ export function CogsVarianceSection() {
               </div>
             </>
           ) : (
-            <div className="text-center text-neutral-500">Loading...</div>
+            <div className="text-center text-neutral-500">Memuat…</div>
           )}
         </div>
       </Modal>

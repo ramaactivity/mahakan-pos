@@ -40,10 +40,10 @@ test.describe("Permintaan Belanja admin section", () => {
     expect(count).toBeGreaterThan(0);
   });
 
-  test("Stat card 'Open + Partial' render dengan angka", async ({ page }) => {
+  test("Stat card 'Menunggu + Sebagian' render dengan angka", async ({ page }) => {
     const bodyText = await page.locator("body").innerText();
-    /* PrStatCard render "Open + Partial" + angka. */
-    expect(bodyText).toMatch(/Open.*Partial|Aging|Selesai|Total Lifetime/i);
+    /* PrStatCard render "Menunggu + Sebagian" + angka. */
+    expect(bodyText).toMatch(/Menunggu.*Sebagian|Selesai Bulan Ini/i);
   });
 });
 

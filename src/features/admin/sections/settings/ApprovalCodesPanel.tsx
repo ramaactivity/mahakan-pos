@@ -297,7 +297,7 @@ export function ApprovalCodesPanel() {
         <div className="mb-3 flex flex-wrap gap-2 text-xs">
           <Badge variant="success">Aktif: {stats.active}</Badge>
           <Badge variant="info">Consumed: {stats.consumed}</Badge>
-          <Badge variant="warning">Expired: {stats.expired}</Badge>
+          <Badge variant="warning">Kedaluwarsa: {stats.expired}</Badge>
           <Badge variant="danger">Revoked: {stats.revoked}</Badge>
         </div>
 
@@ -395,7 +395,7 @@ function StatusBadge({ status }: { status: CodeStatus }) {
   }
   return (
     <Badge variant="warning">
-      <ShieldAlert className="size-3" aria-hidden /> Expired
+      <ShieldAlert className="size-3" aria-hidden /> Kedaluwarsa
     </Badge>
   );
 }

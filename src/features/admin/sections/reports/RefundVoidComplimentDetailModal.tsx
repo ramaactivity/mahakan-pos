@@ -46,6 +46,14 @@ interface Props {
   onClose: () => void;
 }
 
+const TRX_STATUS_LABEL: Record<string, string> = {
+  open: "Belum Bayar",
+  paid: "Lunas",
+  voided: "Void",
+  partially_refunded: "Refund Sebagian",
+  refunded: "Refund",
+};
+
 export function RefundVoidComplimentDetailModal({ event, onClose }: Props) {
   const [detail, setDetail] = useState<RefundVoidComplimentDetail | null>(null);
   const [loading, setLoading] = useState(false);
@@ -157,13 +165,13 @@ function DetailContent({ detail }: { detail: RefundVoidComplimentDetail }) {
           <span className="font-mono text-neutral-900">
             {formatRupiah(originalTransaction.total)}
           </span>
-          <span className="text-neutral-500">Refunded Amount:</span>
+          <span className="text-neutral-500">Nominal Refund:</span>
           <span className="font-mono text-neutral-900">
             {formatRupiah(originalTransaction.refundedAmount)}
           </span>
           <span className="text-neutral-500">Status:</span>
-          <span className="text-neutral-900">{originalTransaction.status}</span>
-          <span className="text-neutral-500">Payment:</span>
+          <span className="text-neutral-900">{TRX_STATUS_LABEL[originalTransaction.status] ?? originalTransaction.status}</span>
+          <span className="text-neutral-500">Pembayaran:</span>
           <span className="text-neutral-900">
             {originalTransaction.paymentMethod}
           </span>
@@ -177,7 +185,7 @@ function DetailContent({ detail }: { detail: RefundVoidComplimentDetail }) {
       {/* Items affected */}
       <section>
         <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-500">
-          Items Affected ({items.length})
+          Item Terkait ({items.length})
         </h3>
         {items.length === 0 ? (
           <p className="py-3 text-center text-xs text-neutral-500">

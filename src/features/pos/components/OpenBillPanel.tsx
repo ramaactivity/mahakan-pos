@@ -582,10 +582,10 @@ function BillCard({
               onClick={onCancel}
               disabled={!detail}
               className="!px-2 text-danger-500 hover:bg-danger-100"
-              title="Cancel bill (customer batal)"
+              title="Batalkan bill (customer batal)"
             >
               <Trash2 className="size-4" aria-hidden />
-              <span className="hidden sm:inline">Cancel</span>
+              <span className="hidden sm:inline">Batal</span>
             </Button>
           </div>
         </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, PackageCheck, Truck } from "lucide-react";
@@ -160,7 +161,7 @@ export default function StaffGoodsReceivePage() {
                     {po.supplierName ?? "Pembelian langsung"}
                   </p>
                   <p className="text-xs text-neutral-500">
-                    {po.purchaseDate} · {po.itemCount} bahan ·{" "}
+                    {formatIndonesianDate(po.purchaseDate)} · {po.itemCount} bahan ·{" "}
                     {formatRupiah(po.totalAmount)}
                   </p>
                 </div>

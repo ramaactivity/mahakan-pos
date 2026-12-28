@@ -11,7 +11,7 @@ import {
   Skeleton,
 } from "@/components/ui";
 import { formatRupiah } from "@/lib/format";
-import { formatIndonesianDateTime, toJakartaDateOnly } from "@/lib/date";
+import { formatIndonesianDate, formatIndonesianDateTime, toJakartaDateOnly } from "@/lib/date";
 import { getRefundVoidComplimentReport } from "@/features/reports/actions";
 
 /**
@@ -75,7 +75,7 @@ export function ComplimentHistoryPanel() {
           <div className="flex items-center gap-2 rounded-md bg-neutral-100 px-3 py-1.5 text-xs text-neutral-700">
             <CalendarRange className="size-3.5" />
             <span>
-              {range.from} → {range.to}
+              {formatIndonesianDate(range.from)} → {formatIndonesianDate(range.to)}
             </span>
           </div>
         </div>

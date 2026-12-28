@@ -210,7 +210,7 @@ export function ApprovalCard({
         {item.status === "expired" ? (
           <p className="flex items-center gap-1.5 text-[11px] text-warning-700">
             <AlertTriangle className="size-3.5" />
-            Kadaluarsa — minta requester ajukan ulang
+            Kedaluwarsa — minta requester ajukan ulang
           </p>
         ) : null}
       </CardContent>
@@ -224,10 +224,10 @@ function StatusBadge({ status }: { status: UnifiedApprovalItem["status"] }) {
     { label: string; variant: "info" | "success" | "danger" | "neutral" | "warning" }
   > = {
     pending: { label: "Menunggu", variant: "info" },
-    approved: { label: "Approved", variant: "success" },
+    approved: { label: "Disetujui", variant: "success" },
     rejected: { label: "Ditolak", variant: "danger" },
     cancelled: { label: "Dibatalkan", variant: "neutral" },
-    expired: { label: "Kadaluarsa", variant: "warning" },
+    expired: { label: "Kedaluwarsa", variant: "warning" },
   };
   const cfg = map[status];
   return <Badge variant={cfg.variant}>{cfg.label}</Badge>;

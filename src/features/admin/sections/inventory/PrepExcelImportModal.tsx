@@ -242,7 +242,7 @@ export function PrepExcelImportModal({
             </div>
             <div className="grid grid-cols-4 gap-2 text-center text-xs">
               <SummaryCard
-                label="Create"
+                label="Baru"
                 value={preview.summary.create}
                 tone="success"
               />
@@ -385,7 +385,7 @@ function ActionBadge({
 }: {
   action: "create" | "update" | "unchanged" | "error";
 }) {
-  if (action === "create") return <Badge variant="success">Create</Badge>;
+  if (action === "create") return <Badge variant="success">Baru</Badge>;
   if (action === "update") return <Badge variant="info">Update</Badge>;
   if (action === "error") return <Badge variant="danger">Error</Badge>;
   return <Badge variant="neutral">Unchanged</Badge>;

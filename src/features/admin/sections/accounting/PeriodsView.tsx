@@ -51,9 +51,9 @@ const MONTH_NAMES = [
 ];
 
 const STATUS_LABEL: Record<PeriodStatus, string> = {
-  open: "Open",
-  closed: "Closed",
-  locked: "Locked",
+  open: "Terbuka",
+  closed: "Ditutup",
+  locked: "Dikunci",
 };
 
 const STATUS_VARIANT: Record<
@@ -259,7 +259,7 @@ export function PeriodsView({ viewerRole }: { viewerRole: Role }) {
               disabled={busy === "bulk"}
               loading={busy === "bulk"}
             >
-              <FastForward className="size-4" /> Bulk Close Lama
+              <FastForward className="size-4" /> Tutup Periode Lama
             </Button>
           ) : null}
           <Button

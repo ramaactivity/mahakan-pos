@@ -46,7 +46,7 @@ import { CreatePurchaseFromPrModal } from "./inventory/purchases/CreatePurchaseF
 type FilterTab = "open" | "partial" | "completed" | "cancelled" | "all";
 
 const FILTERS: Array<{ key: FilterTab; label: string }> = [
-  { key: "open", label: "Open" },
+  { key: "open", label: "Menunggu" },
   { key: "partial", label: "Sebagian" },
   { key: "completed", label: "Selesai" },
   { key: "cancelled", label: "Dibatalkan" },
@@ -54,7 +54,7 @@ const FILTERS: Array<{ key: FilterTab; label: string }> = [
 ];
 
 const STATUS_LABEL: Record<PurchaseRequestStatus, string> = {
-  open: "Open",
+  open: "Menunggu",
   partial: "Sebagian Diterima",
   completed: "Selesai",
   cancelled: "Dibatalkan",
@@ -196,7 +196,7 @@ export function PurchaseRequestsSection() {
             ? "Sebagian"
             : res.data.newStatus === "cancelled"
               ? "Dibatalkan (semua di-reject)"
-              : "Open"
+              : "Menunggu"
       }`,
     );
     setRejectTarget(null);
@@ -254,7 +254,7 @@ export function PurchaseRequestsSection() {
             menerima barang, proses jadi <strong>Pembelian</strong> di tab{" "}
             <strong>PO</strong> (lewat &quot;Tarik dari PR&quot;) → status PR
             otomatis ter-update saat barang diterima. Status:{" "}
-            <strong>Open</strong> → <strong>Sebagian</strong> →{" "}
+            <strong>Menunggu</strong> → <strong>Sebagian</strong> →{" "}
             <strong>Selesai</strong>.
           </p>
         </div>
@@ -265,7 +265,7 @@ export function PurchaseRequestsSection() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <PrStatCard
             Icon={Package}
-            label="Open + Partial"
+            label="Menunggu + Sebagian"
             value={String(stats.openCount + stats.partialCount)}
             sub={
               stats.pendingItemCount > 0
@@ -278,11 +278,11 @@ export function PurchaseRequestsSection() {
           />
           <PrStatCard
             Icon={AlertTriangle}
-            label="Aging > 3 Hari"
+            label="Menunggu > 3 Hari"
             value={String(stats.agingOpenCount)}
             sub={
               stats.agingOpenCount > 0
-                ? "PR open yang perlu segera ditindaklanjuti"
+                ? "PR menunggu yang perlu segera ditindaklanjuti"
                 : "Semua PR baru"
             }
             accent={stats.agingOpenCount > 0 ? "danger" : "default"}
@@ -291,12 +291,12 @@ export function PurchaseRequestsSection() {
             Icon={CheckCircle2}
             label="Selesai Bulan Ini"
             value={String(stats.completedThisMonth)}
-            sub="Status completed (semua item diterima)"
+            sub="Semua item sudah diterima"
             accent="success"
           />
           <PrStatCard
             Icon={TrendingUp}
-            label="Total Lifetime"
+            label="Total Sepanjang Waktu"
             value={String(
               stats.openCount +
                 stats.partialCount +

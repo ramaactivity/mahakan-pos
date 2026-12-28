@@ -550,8 +550,8 @@ export function PurchasesView({
                               size="sm"
                               variant="ghost"
                               onClick={() => setCancelTarget(p)}
-                              title="Cancel"
-                              aria-label="Cancel"
+                              title="Batalkan"
+                              aria-label="Batalkan pembelian"
                               className="text-danger-500 hover:bg-danger-100"
                             >
                               <X className="size-4" aria-hidden />
@@ -622,10 +622,10 @@ export function PurchasesView({
           setCancelTarget(null);
           setCancelReason("");
         }}
-        title="Cancel pembelian?"
+        title="Batalkan pembelian?"
         description={
           cancelTarget
-            ? `Stok bahan akan di-rollback (counter-movement adjust). Linked kas expense akan di-soft-delete jika ada.`
+            ? `Stok dari pembelian ini ditarik kembali, dan pengeluaran kas yang terkait ikut dibatalkan kalau ada.`
             : ""
         }
         size="sm"

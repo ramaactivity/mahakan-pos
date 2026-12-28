@@ -49,17 +49,17 @@ const STATUS_BADGE: Record<
   ReconciliationStatus,
   { label: string; className: string }
 > = {
-  open: { label: "Open", className: "bg-neutral-100 text-neutral-700" },
+  open: { label: "Belum dicek", className: "bg-neutral-100 text-neutral-700" },
   investigating: {
-    label: "Investigating",
+    label: "Diperiksa",
     className: "bg-warning-50 text-warning-500",
   },
   resolved: {
-    label: "Resolved",
+    label: "Selesai",
     className: "bg-mahakan-green-50 text-mahakan-green-900",
   },
   disputed: {
-    label: "Disputed",
+    label: "Disengketakan",
     className: "bg-danger-100 text-danger-500",
   },
 };

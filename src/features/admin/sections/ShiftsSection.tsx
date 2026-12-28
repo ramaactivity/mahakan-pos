@@ -300,9 +300,9 @@ export function ShiftsSection({ viewerRole }: ShiftsSectionProps) {
                         </td>
                         <td className="px-3 py-3 text-center">
                           {shift.status === "open" ? (
-                            <Badge variant="success">Open</Badge>
+                            <Badge variant="success">Berjalan</Badge>
                           ) : (
-                            <Badge variant="neutral">Closed</Badge>
+                            <Badge variant="neutral">Ditutup</Badge>
                           )}
                         </td>
                         <td className="px-3 py-3">

@@ -141,7 +141,7 @@ export function SettingsSection() {
             <Field label="Logo URL" value={outlet.logoUrl ?? "—"} />
             <Field
               label="Status"
-              value={outlet.isActive ? "Active" : "Inactive"}
+              value={outlet.isActive ? "Aktif" : "Nonaktif"}
             />
           </dl>
         </CardContent>

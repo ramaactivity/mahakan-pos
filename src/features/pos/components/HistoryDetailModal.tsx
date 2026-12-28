@@ -575,14 +575,14 @@ export function HistoryDetailModal({
               ) : null}
               {trx.voidedAt ? (
                 <Row
-                  label="Voided"
+                  label="Void"
                   value={`${formatIndonesianDateTime(trx.voidedAt)}${trx.voidReason ? ` — ${trx.voidReason}` : ""}`}
                   muted
                 />
               ) : null}
               {trx.refundedAt ? (
                 <Row
-                  label="Refunded"
+                  label="Refund"
                   value={`${formatIndonesianDateTime(trx.refundedAt)}${trx.refundReason ? ` — ${trx.refundReason}` : ""}`}
                   muted
                 />

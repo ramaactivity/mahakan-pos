@@ -32,7 +32,7 @@ type DepositRow = CashDeposit & {
 const STATUS_LABEL: Record<CashDepositStatus, string> = {
   pending_verification: "Menunggu",
   verified: "Terverifikasi",
-  rejected: "Rejected",
+  rejected: "Ditolak",
 };
 
 const STATUS_VARIANT: Record<
@@ -99,7 +99,7 @@ export function SetoranTunaiView({ viewerRole }: Props) {
     { key: "all", label: "Semua" },
     { key: "pending_verification", label: "Menunggu" },
     { key: "verified", label: "Terverifikasi" },
-    { key: "rejected", label: "Rejected" },
+    { key: "rejected", label: "Ditolak" },
   ];
 
   return (
