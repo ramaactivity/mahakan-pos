@@ -3,8 +3,8 @@ import "server-only";
 /**
  * Sesi AE-125 — Time-based notification jobs untuk cron.
  *
- * Dipanggil dari /api/cron/notifications endpoint via GitHub Actions
- * (hourly). Endpoint determines which job to fire based on current
+ * Dipanggil dari /api/cron/notifications oleh Vercel Cron (jadwal di
+ * vercel.json; low-stock hanya Senin). Endpoint determines which job to fire based on current
  * WIB hour. Idempotent (kalau cron fire 2x dalam 1 jam, hasil sama —
  * push notif tag-based di-dedup di browser side).
  *
@@ -169,8 +169,7 @@ export async function runLowStockScanJob(): Promise<CronJobResult> {
               eq(ingredients.isActive, true),
               lt(ingredients.currentStock, ingredients.reorderThreshold),
             ),
-          )
-          .limit(10);
+          );
 
         if (lowStock.length === 0) continue;
 

@@ -6,7 +6,8 @@
  * secret CRON_SECRET (mirror).
  *
  * Usage:
- *   GET /api/cron/notifications              → auto-determine job by WIB hour
+ *   GET /api/cron/notifications              → settlement + sweep; from Vercel
+ *                                              Cron also the reminder of this WIB hour
  *   GET /api/cron/notifications?job=<name>   → force specific job (testing)
  *
  * Response: JSON dengan stats per job.
@@ -82,7 +83,11 @@ export async function GET(request: NextRequest) {
       );
     }
     job = jobParam as CronJob;
-  } else {
+  } else if (request.headers.get("user-agent")?.startsWith("vercel-cron/")) {
+    /* Reminders fire only from Vercel Cron (vercel.json), which stays inside
+     * the scheduled hour. GitHub Actions runs drift 1-3 hours and missed most
+     * slots; it keeps calling here for settlement + sweep, and skipping
+     * reminders for it is what prevents double sends. */
     job = getJobForCurrentHour();
   }
 
