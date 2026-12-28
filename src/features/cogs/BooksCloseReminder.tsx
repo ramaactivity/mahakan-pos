@@ -12,7 +12,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, Circle, Lock } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Circle, Lock } from "lucide-react";
 import { Button, Modal } from "@/components/ui";
 import { useSession } from "@/features/auth/SessionProvider";
 import { hasPermission } from "@/lib/auth/rbac";
@@ -29,6 +29,71 @@ const nextYm = (ym: string) => {
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
 };
 const todayKey = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Jakarta" });
+
+/**
+ * Pemberitahuan menetap (28 Des 2026): finalize opname TIDAK memposting HPP,
+ * jurnalnya baru dibuat saat Tutup Periode. Tanpa ini laba rugi menampilkan
+ * HPP Rp 0 tanpa penjelasan. `from`/`to` membatasi ke bulan yang sedang dilihat.
+ */
+export function UnclosedBooksNotice({
+  from,
+  to,
+  refreshKey = 0,
+  onGo,
+}: {
+  from?: string;
+  to?: string;
+  refreshKey?: number;
+  onGo?: (ym: string) => void;
+}) {
+  const [pending, setPending] = useState<Data["pending"]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchBooksCloseReminder().then((res) => {
+      if (!cancelled && isOk(res)) setPending(res.data.pending);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshKey]);
+
+  const first = pending.find(
+    (p) => (!from || p.ym >= from.slice(0, 7)) && (!to || p.ym <= to.slice(0, 7)),
+  );
+  if (!first) return null;
+  const label = monthLabel(first.ym);
+
+  function go(ym: string) {
+    if (onGo) return onGo(ym);
+    sessionStorage.setItem(COGS_YM_HANDOFF_KEY, ym);
+    window.location.hash = "cogs_variance";
+  }
+
+  return (
+    <div
+      role="status"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900"
+    >
+      <div className="flex min-w-0 flex-1 gap-3">
+        <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden />
+        <div>
+          <p className="font-semibold">HPP {label} belum masuk laba rugi</p>
+          <p>
+            {first.opnameReady
+              ? "Stok opname sudah selesai. HPP baru tercatat setelah Tutup Periode ditekan."
+              : "Selesaikan stok opname akhir bulan dulu, lalu tekan Tutup Periode."}
+          </p>
+        </div>
+      </div>
+      {first.opnameReady ? (
+        <Button size="sm" onClick={() => go(first.ym)}>
+          <Lock className="size-4" /> Buka Tutup Periode
+        </Button>
+      ) : null}
+    </div>
+  );
+}
 
 export function BooksCloseReminder() {
   const { session } = useSession();

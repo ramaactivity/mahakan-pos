@@ -154,6 +154,12 @@ export function CogsVarianceSection() {
     return opts;
   }, []);
 
+  /* Stok akhir > stok awal + belanja = hampir pasti salah satuan (mis. 40 butir
+   * telur tersimpan 40 kg) atau nota belum diinput; HPP jadi terlalu kecil. */
+  const oddStock = (report?.rows ?? []).filter(
+    (r) => r.stockAkhirQty > r.stockAwalQty + r.pembelianQty,
+  );
+
   return (
     <div className="space-y-4 p-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -280,6 +286,21 @@ export function CogsVarianceSection() {
                   ⚠️ {report.banners[0]}
                 </div>
               ) : null}
+              {oddStock.length > 0 ? (
+                <div className="rounded-md border border-warning-300 bg-warning-50 p-2 text-xs text-warning-700">
+                  <strong>
+                    Cek dulu: stok akhir {oddStock.length} bahan lebih besar dari
+                    stok awal + belanja.
+                  </strong>{" "}
+                  {oddStock
+                    .map(
+                      (r) =>
+                        `${r.name} (stok akhir ${r.stockAkhirQty.toLocaleString("id-ID")}, seharusnya paling banyak ${(r.stockAwalQty + r.pembelianQty).toLocaleString("id-ID")} ${displayUnit(r.unit)})`,
+                    )
+                    .join(", ")}
+                  . Kemungkinan salah satuan atau ada nota yang belum diinput.
+                </div>
+              ) : null}
               <div className="rounded-md border border-info-300 bg-info-50 p-2 text-xs text-info-700">
                 <strong>Yang terjadi:</strong> jurnal Dr HPP / Cr Persediaan per
                 akun (kitchen, bar, pendukung) sebesar saldo buku dikurangi nilai
@@ -316,7 +337,13 @@ export function CogsVarianceSection() {
         </TabList>
 
         <TabPanel value="opname">
-          <OpnameTab />
+          <OpnameTab
+            onCloseBooks={(targetYm) => {
+              setYm(targetYm);
+              setTab("cogs");
+              setRefreshKey((k) => k + 1);
+            }}
+          />
         </TabPanel>
 
         {showVariance ? (

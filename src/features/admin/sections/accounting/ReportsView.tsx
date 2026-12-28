@@ -30,6 +30,7 @@ import {
   type ComboboxOption,
 } from "@/components/ui";
 import { getOwnOutlet, isOk, type Outlet } from "@/features/outlets";
+import { UnclosedBooksNotice } from "@/features/cogs/BooksCloseReminder";
 import {
   exportBalanceSheetPdf,
   exportCashFlowStatementPdf,
@@ -561,6 +562,7 @@ function IncomeStatementTab() {
           </div>
         ) : null}
       </div>
+      <UnclosedBooksNotice from={range.from} to={range.to} />
       {loading || !report ? (
         <Skeleton className="h-64 w-full" />
       ) : (

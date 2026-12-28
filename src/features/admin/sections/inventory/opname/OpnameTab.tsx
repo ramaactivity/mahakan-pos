@@ -42,6 +42,7 @@ import { useSession } from "@/features/auth/SessionProvider";
 import { useLiveRefresh } from "@/lib/use-live-refresh";
 import { hasPermission } from "@/lib/auth/rbac";
 import { formatRupiah } from "@/lib/format";
+import { UnclosedBooksNotice } from "@/features/cogs/BooksCloseReminder";
 import { OpnameCountView } from "./OpnameCountView";
 import { OpnameStockValueCard } from "./OpnameStockValueCard";
 import { OpnameReviewView } from "./OpnameReviewView";
@@ -64,7 +65,11 @@ const STATUS_TONES: Record<
   cancelled: "neutral",
 };
 
-export function OpnameTab() {
+export function OpnameTab({
+  onCloseBooks,
+}: {
+  onCloseBooks: (ym: string) => void;
+}) {
   const { session } = useSession();
   const role = session?.user.role ?? "staff";
   const canStart = hasPermission(role, "inventory.opname.start");
@@ -223,6 +228,9 @@ export function OpnameTab() {
   // Render: active session (count or review) takes precedence over history list.
   return (
     <div className="space-y-4">
+      {!activeDetail ? (
+        <UnclosedBooksNotice refreshKey={refreshKey} onGo={onCloseBooks} />
+      ) : null}
       {!activeDetail && cadence ? (
         <Card
           className={
