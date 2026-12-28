@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -283,7 +284,7 @@ export function EmployeeAdvancesSection() {
                         className="border-t border-neutral-100 hover:bg-neutral-50"
                       >
                         <td className="px-3 py-2 text-neutral-700">
-                          {adv.issuedDate}
+                          {formatIndonesianDate(adv.issuedDate)}
                         </td>
                         <td className="px-3 py-2 text-neutral-900">
                           {adv.employeeName}
@@ -405,7 +406,7 @@ export function EmployeeAdvancesSection() {
                       className="border-t border-neutral-100 hover:bg-neutral-50"
                     >
                       <td className="px-3 py-2 text-neutral-700">
-                        {new Date(r.occurredAt).toLocaleDateString("id-ID")}
+                        {formatIndonesianDate(new Date(r.occurredAt))}
                       </td>
                       <td className="px-3 py-2 text-neutral-900">
                         {r.employeeName}

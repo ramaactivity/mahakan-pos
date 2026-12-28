@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Paperclip, UserRound } from "lucide-react";
@@ -69,7 +70,7 @@ const MOVEMENT: Record<HolderMovementRow["kind"], { label: string; sign: 1 | -1 
 function dateLabel(iso: string | Date | null | undefined): string {
   if (!iso) return "—";
   const d = typeof iso === "string" && /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T00:00:00+07:00`) : new Date(iso);
-  return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
+  return formatIndonesianDate(d);
 }
 
 export function HolderProfile(props: HolderProfileProps & CommonProps) {

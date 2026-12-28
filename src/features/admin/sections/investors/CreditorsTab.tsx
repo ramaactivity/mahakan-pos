@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -385,7 +386,7 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
                           <Badge
                             variant="neutral"
                             className="gap-1 bg-mahakan-green-50 text-mahakan-green-700"
-                            title={`Dipindahkan dari investor pada ${new Date(c.convertedFromInvestorAt).toLocaleDateString("id-ID")}`}
+                            title={`Dipindahkan dari investor pada ${formatIndonesianDate(new Date(c.convertedFromInvestorAt))}`}
                           >
                             <ArrowRightLeft className="size-2.5" /> Mantan investor
                           </Badge>
@@ -541,7 +542,7 @@ export function CreditorsTab({ canManage, canDocs = false }: CreditorsTabProps) 
                     <>
                       <span className="text-neutral-900">{r.creditorName}</span>
                       <div className="text-[11px] font-normal text-neutral-500">
-                        {new Date(r.occurredAt).toLocaleDateString("id-ID")}
+                        {formatIndonesianDate(new Date(r.occurredAt))}
                       </div>
                     </>
                   ),
@@ -773,12 +774,7 @@ function DueDateCell({ dueDate, active }: { dueDate: string | null; active: bool
   const daysLeft = Math.round(
     (Date.parse(`${dueDate}T00:00:00Z`) - Date.parse(`${todayJakarta()}T00:00:00Z`)) / dayMs,
   );
-  const label = new Date(`${dueDate}T00:00:00+07:00`).toLocaleDateString("id-ID", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "Asia/Jakarta",
-  });
+  const label = formatIndonesianDate(new Date(`${dueDate}T00:00:00+07:00`));
   return (
     <span className="inline-flex flex-col">
       <span className="whitespace-nowrap">{label}</span>

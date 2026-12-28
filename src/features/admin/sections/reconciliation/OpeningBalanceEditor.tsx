@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Plus, Save, Scale, Trash2 } from "lucide-react";
@@ -256,7 +257,9 @@ export function OpeningBalanceEditor({
             <p className="text-xs text-neutral-600">
               Saldo awal yang berlaku:{" "}
               <strong>{data.entryNumber}</strong> tanggal{" "}
-              <strong>{data.entryDate}</strong>. Menyimpan akan{" "}
+              <strong>
+                {data.entryDate ? formatIndonesianDate(data.entryDate) : "—"}
+              </strong>. Menyimpan akan{" "}
               <strong>membatalkan</strong> jurnal itu dan mem-post yang baru —
               jejaknya tetap ada di halaman Jurnal.
             </p>

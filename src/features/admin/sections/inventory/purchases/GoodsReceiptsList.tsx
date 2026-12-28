@@ -19,7 +19,7 @@ import {
 } from "@/features/purchases";
 import { useSession } from "@/features/auth/SessionProvider";
 import { hasPermission } from "@/lib/auth/rbac";
-import { currentJakartaMonth, toJakartaDateOnly } from "@/lib/date";
+import { currentJakartaMonth, toJakartaDateOnly, formatIndonesianDate } from "@/lib/date";
 import { formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -177,7 +177,7 @@ export function GoodsReceiptsList({
                 </Badge>
               </div>
               <p className="mt-0.5 text-xs text-neutral-500">
-                {gr.receivedDate} · {gr.itemCount} bahan
+                {formatIndonesianDate(gr.receivedDate)} · {gr.itemCount} bahan
                 {gr.poInvoiceNo ? ` · ${gr.poInvoiceNo}` : ""}
               </p>
             </div>
@@ -252,7 +252,7 @@ export function GoodsReceiptsList({
         title="Hapus GR ini?"
         description={
           deleteTarget
-            ? `${deleteTarget.receivedDate} · ${deleteTarget.supplierName ?? "Pembelian langsung"} · ${formatRupiah(deleteTarget.totalAmount)}`
+            ? `${formatIndonesianDate(deleteTarget.receivedDate)} · ${deleteTarget.supplierName ?? "Pembelian langsung"} · ${formatRupiah(deleteTarget.totalAmount)}`
             : ""
         }
         size="sm"

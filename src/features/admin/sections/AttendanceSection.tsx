@@ -323,7 +323,7 @@ export function AttendanceSection() {
       {mode === "kiosk" ? (
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <StatCard label="On Floor" value={summary.active} variant="success" />
+            <StatCard label="Sedang Kerja" value={summary.active} variant="success" />
             <StatCard
               label="Sudah Selesai"
               value={summary.done}
@@ -429,8 +429,8 @@ export function AttendanceSection() {
                   <thead className="border-y border-neutral-200 bg-neutral-50 text-left text-xs uppercase tracking-wider text-neutral-500">
                     <tr>
                       <th className="px-4 py-2">Karyawan</th>
-                      <th className="px-4 py-2">Clock In</th>
-                      <th className="px-4 py-2">Clock Out</th>
+                      <th className="px-4 py-2">Masuk</th>
+                      <th className="px-4 py-2">Pulang</th>
                       <th className="px-4 py-2">Durasi</th>
                       <th className="px-4 py-2">Aktor</th>
                       <th className="px-4 py-2">Catatan</th>
@@ -462,7 +462,7 @@ export function AttendanceSection() {
                           {r.clockOutAt ? (
                             formatIndonesianTime(r.clockOutAt)
                           ) : (
-                            <Badge variant="success">On Floor</Badge>
+                            <Badge variant="success">Sedang Kerja</Badge>
                           )}
                         </td>
                         <td className="px-4 py-3 font-mono text-xs">

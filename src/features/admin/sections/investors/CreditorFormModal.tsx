@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link2 } from "lucide-react";
@@ -264,9 +265,7 @@ export function CreditorFormModal({
               <span>
                 {" "}
                 — hasil convert dari investor pada{" "}
-                {new Date(initial.convertedFromInvestorAt).toLocaleDateString(
-                  "id-ID",
-                )}
+                {formatIndonesianDate(new Date(initial.convertedFromInvestorAt))}
               </span>
             ) : null}
           </div>

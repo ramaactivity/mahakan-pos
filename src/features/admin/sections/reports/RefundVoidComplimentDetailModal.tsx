@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDateTime } from "@/lib/date";
 import { useEffect, useState } from "react";
 import {
   Activity,
@@ -73,7 +74,7 @@ export function RefundVoidComplimentDetailModal({ event, onClose }: Props) {
       open={true}
       onClose={onClose}
       title={`Detail ${KIND_LABEL[event.kind]}`}
-      description={`No. ${event.transactionNumber} · ${new Date(event.occurredAt).toLocaleString("id-ID")}`}
+      description={`No. ${event.transactionNumber} · ${formatIndonesianDateTime(new Date(event.occurredAt))}`}
       size="xl"
     >
       {loading ? (
@@ -168,7 +169,7 @@ function DetailContent({ detail }: { detail: RefundVoidComplimentDetail }) {
           </span>
           <span className="text-neutral-500">Tanggal:</span>
           <span className="text-neutral-900">
-            {new Date(originalTransaction.closedAt).toLocaleString("id-ID")}
+            {formatIndonesianDateTime(new Date(originalTransaction.closedAt))}
           </span>
         </div>
       </section>
@@ -246,7 +247,7 @@ function DetailContent({ detail }: { detail: RefundVoidComplimentDetail }) {
           <div className="flex items-center justify-between">
             <span className="text-neutral-500">Waktu:</span>
             <span className="font-mono text-neutral-900">
-              {new Date(event.occurredAt).toLocaleString("id-ID")}
+              {formatIndonesianDateTime(new Date(event.occurredAt))}
             </span>
           </div>
         </div>

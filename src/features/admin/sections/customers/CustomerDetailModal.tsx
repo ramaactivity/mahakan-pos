@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useEffect, useState } from "react";
 import { Heart, Pencil, Phone, StickyNote, TrendingUp, Wallet } from "lucide-react";
 import { Button, Input, Modal, toast } from "@/components/ui";
@@ -188,19 +189,11 @@ export function CustomerDetailModal({
           <div className="flex flex-col gap-1 text-xs text-neutral-500">
             <p>
               Bergabung{" "}
-              {new Date(customer.createdAt).toLocaleDateString("id-ID", {
-                day: "2-digit",
-                month: "long",
-                year: "numeric",
-              })}
+              {formatIndonesianDate(new Date(customer.createdAt))}
             </p>
             <p>
               Diupdate{" "}
-              {new Date(customer.updatedAt).toLocaleDateString("id-ID", {
-                day: "2-digit",
-                month: "long",
-                year: "numeric",
-              })}
+              {formatIndonesianDate(new Date(customer.updatedAt))}
             </p>
           </div>
         </div>

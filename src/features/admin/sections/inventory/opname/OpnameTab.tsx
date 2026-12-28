@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate, formatIndonesianDateTime } from "@/lib/date";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarPlus,
@@ -50,7 +51,7 @@ import { downloadOpnameResult } from "./opname-csv";
 
 const STATUS_LABELS: Record<OpnameStatus, string> = {
   in_progress: "Berjalan",
-  pending_review: "Menunggu review",
+  pending_review: "Menunggu diperiksa",
   completed: "Selesai",
   cancelled: "Dibatalkan",
 };
@@ -248,11 +249,9 @@ export function OpnameTab({
               </p>
               <p className="text-xs text-neutral-600">
                 {cadence.lastCompletedAt
-                  ? `Terakhir: ${cadence.lastCompletedPeriodLabel} — ${new Date(
+                  ? `Terakhir: ${cadence.lastCompletedPeriodLabel} — ${formatIndonesianDate(new Date(
                       cadence.lastCompletedAt,
-                    ).toLocaleDateString("id-ID", {
-                      dateStyle: "medium",
-                    })}`
+                    ))}`
                   : "Belum ada opname yang pernah selesai. Mulai sekarang biar stok aktual cocok dengan sistem."}
               </p>
             </div>
@@ -353,10 +352,7 @@ export function OpnameTab({
                         ) : null}
                       </td>
                       <td className="px-4 py-3 text-xs text-neutral-700">
-                        {new Date(h.startedAt).toLocaleString("id-ID", {
-                          dateStyle: "medium",
-                          timeStyle: "short",
-                        })}
+                        {formatIndonesianDateTime(new Date(h.startedAt))}
                         <p className="text-[11px] text-neutral-500">
                           oleh {h.startedByName ?? "—"}
                         </p>
@@ -478,7 +474,7 @@ export function OpnameTab({
           setCancelReason("");
         }}
         title="Cancel sesi opname?"
-        description="Sesi akan di-mark sebagai dibatalkan. Tidak ada perubahan stok. Snapshot lines tetap disimpan untuk audit."
+        description="Sesi ditandai dibatalkan dan stok tidak berubah. Hasil hitungannya tetap disimpan untuk audit."
         size="sm"
         footer={
           <>
@@ -583,15 +579,15 @@ function HistoryDetailModal({
           <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
             <Info label="Mulai" value={detail.startedByName ?? "—"} />
             <Info
-              label="Submit"
+              label="Dikirim"
               value={detail.submittedByName ?? "—"}
             />
             <Info
-              label="Finalize"
+              label="Disetujui"
               value={detail.finalizedByName ?? "—"}
             />
             <Info
-              label="Cancel"
+              label="Dibatalkan"
               value={detail.cancelledByName ?? "—"}
             />
           </div>
@@ -610,10 +606,7 @@ function HistoryDetailModal({
             />
             <Info
               label="Mulai"
-              value={new Date(detail.startedAt).toLocaleString("id-ID", {
-                dateStyle: "medium",
-                timeStyle: "short",
-              })}
+              value={formatIndonesianDateTime(new Date(detail.startedAt))}
             />
           </div>
           {/* Sesi AE-210 — nilai rupiah stok + rincian per akun persediaan,

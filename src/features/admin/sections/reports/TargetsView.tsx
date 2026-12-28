@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDateTime } from "@/lib/date";
 import { useEffect, useMemo, useState } from "react";
 import { Save, Target as TargetIcon } from "lucide-react";
 import {
@@ -219,7 +220,7 @@ export function TargetsView() {
               <div className="mt-3 flex items-center justify-between gap-2">
                 <p className="text-[11px] text-neutral-500">
                   {targets?.updatedAt
-                    ? `Terakhir diperbarui ${new Date(targets.updatedAt).toLocaleString("id-ID")}`
+                    ? `Terakhir diperbarui ${formatIndonesianDateTime(new Date(targets.updatedAt))}`
                     : "Belum pernah disimpan."}
                 </p>
                 <Button onClick={onSave} disabled={saving}>

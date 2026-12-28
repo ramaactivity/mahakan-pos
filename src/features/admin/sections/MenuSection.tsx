@@ -34,10 +34,10 @@ export function MenuSection() {
     >
       <header>
         <h1 className="text-2xl font-bold text-mahakan-green-900">
-          Menu Management
+          Kelola Menu
         </h1>
         <p className="text-sm text-neutral-700">
-          CRUD menu items, kategori, modifier, resep per menu, dan
+          Atur menu, kategori, modifier, resep per menu, dan
           preparation (sub-resep untuk bahan turunan).
         </p>
       </header>

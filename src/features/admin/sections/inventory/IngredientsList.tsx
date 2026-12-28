@@ -345,8 +345,8 @@ export function IngredientsList() {
       <header className="space-y-2">
         <p className="max-w-[70ch] text-xs text-neutral-500">
           Stok bertambah dari pembelian dan dibetulkan lewat Stok Opname;
-          penjualan tidak menguranginya. Ubah manual lewat Terima, Adjust, atau
-          Waste. Bahan olahan (resep setengah jadi) diatur di Menu
+          penjualan tidak menguranginya. Ubah manual lewat Terima, Sesuaikan, atau
+          Terbuang. Bahan olahan (resep setengah jadi) diatur di Menu
           → Preparations.
         </p>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -371,7 +371,7 @@ export function IngredientsList() {
                 )}
               >
                 <LayoutGrid className="mr-1 inline size-3" />
-                Snapshot
+                Stok Sekarang
               </button>
               <button
                 type="button"
@@ -562,7 +562,7 @@ export function IngredientsList() {
           <CardHeader className="flex flex-wrap items-center justify-between gap-2 pb-2">
             <h3 className="flex items-center gap-2 text-sm font-semibold text-warning-500">
               <AlertTriangle className="size-4" aria-hidden />
-              Perlu Re-Order
+              Perlu Dibeli Lagi
               <Badge variant="warning" className="ml-1">
                 {lowStock.length}
               </Badge>
@@ -946,8 +946,8 @@ export function IngredientsList() {
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                aria-label="Adjust stok"
-                                title="Adjust stok"
+                                aria-label="Sesuaikan stok"
+                                title="Sesuaikan stok"
                                 onClick={() =>
                                   setTarget({ kind: "adjust", ingredient: i })
                                 }
@@ -1364,7 +1364,7 @@ function MonthlyFlowTable({
                       <Button
                         size="sm"
                         variant="ghost"
-                        title="Adjust stok"
+                        title="Sesuaikan stok"
                         onClick={() =>
                           setTarget({ kind: "adjust", ingredient: ing })
                         }
@@ -1376,7 +1376,7 @@ function MonthlyFlowTable({
                       <Button
                         size="sm"
                         variant="ghost"
-                        title="Waste"
+                        title="Catat bahan terbuang"
                         onClick={() =>
                           setTarget({ kind: "waste", ingredient: ing })
                         }

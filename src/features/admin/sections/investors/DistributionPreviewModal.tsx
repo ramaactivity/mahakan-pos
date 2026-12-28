@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { memo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
@@ -251,7 +252,7 @@ export function DistributionPreviewModal({
         ) : null}
         {isReversed && dist.reversedAt ? (
           <span className="text-[11px] text-neutral-600">
-            Ditarik kembali {new Date(dist.reversedAt).toLocaleDateString("id-ID")}
+            Ditarik kembali {formatIndonesianDate(new Date(dist.reversedAt))}
             {dist.reversalReason ? ` — ${dist.reversalReason}` : ""}
           </span>
         ) : null}

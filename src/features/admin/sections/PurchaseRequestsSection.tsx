@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate, formatIndonesianDateTime } from "@/lib/date";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -759,10 +760,7 @@ function RequestCard({ request, onShowDetail }: RequestCardProps) {
           </CardTitle>
           <p className="text-xs text-neutral-600">
             {request.createdByName ?? "—"} ·{" "}
-            {request.createdAt.toLocaleString("id-ID", {
-              dateStyle: "medium",
-              timeStyle: "short",
-            })}
+            {formatIndonesianDateTime(request.createdAt)}
           </p>
         </div>
         <div className="flex flex-col items-end gap-1">
@@ -840,17 +838,9 @@ function RequestCard({ request, onShowDetail }: RequestCardProps) {
 
 function formatRequestLabel(request: PurchaseRequestWithItems): string {
   if (request.shiftStartedAt) {
-    return `Shift ${request.shiftStartedAt.toLocaleDateString("id-ID", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    })}`;
+    return `Shift ${formatIndonesianDate(request.shiftStartedAt)}`;
   }
-  return `Permintaan ${request.createdAt.toLocaleDateString("id-ID", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  })}`;
+  return `Permintaan ${formatIndonesianDate(request.createdAt)}`;
 }
 
 // ============================================================

@@ -237,7 +237,7 @@ function RangeContent({ report }: { report: SalesRangeReport }) {
     <div className="space-y-4">
       <div className="grid gap-4 md:grid-cols-3">
         <ChangeStat
-          title="Revenue"
+          title="Pendapatan"
           value={formatRupiah(metrics.revenue)}
           subtitle={`${metrics.transactionCount} transaksi`}
           changePct={comparison.revenueChangePct}
@@ -263,7 +263,7 @@ function RangeContent({ report }: { report: SalesRangeReport }) {
         <CardHeader>
           <CardTitle>Tren Harian</CardTitle>
           <CardDescription>
-            Revenue per hari dalam periode ini.
+            Pendapatan per hari dalam periode ini.
             {(() => {
               const histCount = byDay.filter((d) => d.isHistorical).length;
               if (histCount === 0) return null;

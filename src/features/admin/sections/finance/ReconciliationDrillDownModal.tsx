@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, Search } from "lucide-react";
 import {
@@ -349,7 +350,7 @@ function ShiftsTab({
         <tbody>
           {data.shiftReports.map((s) => (
             <tr key={s.shiftId} className="border-t border-neutral-100">
-              <td className="px-2 py-1.5">{s.shiftDate}</td>
+              <td className="px-2 py-1.5">{formatIndonesianDate(s.shiftDate)}</td>
               <td className="px-2 py-1.5">{s.cashierName}</td>
               <td className="px-2 py-1.5 text-right font-mono">
                 {formatRupiah(s.reportedAmount)}
@@ -450,7 +451,7 @@ function DepositsTab({ data }: { data: ReconciliationDrillDown }) {
         <tbody>
           {data.deposits.map((d) => (
             <tr key={d.depositId} className="border-t border-neutral-100">
-              <td className="px-2 py-1.5">{d.depositDate}</td>
+              <td className="px-2 py-1.5">{formatIndonesianDate(d.depositDate)}</td>
               <td className="px-2 py-1.5">{d.bankDestination}</td>
               <td className="px-2 py-1.5 text-right font-mono">
                 {formatRupiah(d.amount)}
@@ -467,10 +468,10 @@ function DepositsTab({ data }: { data: ReconciliationDrillDown }) {
                   )}
                 >
                   {d.status === "verified"
-                    ? "Verified"
+                    ? "Terverifikasi"
                     : d.status === "rejected"
-                      ? "Rejected"
-                      : "Pending"}
+                      ? "Ditolak"
+                      : "Menunggu"}
                 </span>
               </td>
             </tr>
@@ -479,7 +480,7 @@ function DepositsTab({ data }: { data: ReconciliationDrillDown }) {
         <tfoot className="bg-neutral-50 font-semibold">
           <tr>
             <td colSpan={2} className="px-2 py-1.5 text-right text-neutral-700">
-              Total Verified
+              Total Terverifikasi
             </td>
             <td className="px-2 py-1.5 text-right font-mono">
               {formatRupiah(data.totals.depositsSum)}

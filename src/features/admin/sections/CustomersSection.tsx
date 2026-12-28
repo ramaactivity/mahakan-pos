@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Heart, Search, TrendingUp, Wallet } from "lucide-react";
@@ -191,11 +192,7 @@ export function CustomersSection() {
                         {formatRupiah(c.totalSpent)}
                       </td>
                       <td className="px-4 py-3 text-xs text-neutral-500">
-                        {new Date(c.updatedAt).toLocaleDateString("id-ID", {
-                          day: "2-digit",
-                          month: "short",
-                          year: "numeric",
-                        })}
+                        {formatIndonesianDate(new Date(c.updatedAt))}
                       </td>
                     </tr>
                   ))}

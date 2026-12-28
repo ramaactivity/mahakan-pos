@@ -42,7 +42,7 @@ import { cn } from "@/lib/utils";
 const STATUS_BADGE: Record<PayrollStatus, { variant: "warning" | "info" | "success"; label: string }> =
   {
     draft: { variant: "warning", label: "Draft" },
-    finalized: { variant: "info", label: "Finalized" },
+    finalized: { variant: "info", label: "Final" },
     paid: { variant: "success", label: "Paid" },
   };
 

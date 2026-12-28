@@ -185,7 +185,7 @@ export function BelanjaSubmissionModal({
       open={open}
       onClose={onClose}
       title="Permintaan Belanja"
-      description="Bahan stok di bawah threshold. Centang yang perlu dibeli & sesuaikan qty."
+      description="Bahan stok di bawah batas minimum. Centang yang perlu dibeli & sesuaikan qty."
       size="2xl"
       footer={
         <>
@@ -216,7 +216,7 @@ export function BelanjaSubmissionModal({
       {items.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-8 text-center text-sm text-neutral-600">
           <ShoppingCart className="size-10 text-neutral-300" />
-          <p>Tidak ada bahan yang stoknya di bawah threshold.</p>
+          <p>Tidak ada bahan yang stoknya di bawah batas minimum.</p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -227,7 +227,7 @@ export function BelanjaSubmissionModal({
                   <th className="w-10 p-2"></th>
                   <th className="p-2">Bahan</th>
                   <th className="p-2 text-right">Stok</th>
-                  <th className="p-2 text-right">Threshold</th>
+                  <th className="p-2 text-right">Minimum</th>
                   <th className="p-2 text-right">Qty Beli</th>
                 </tr>
               </thead>

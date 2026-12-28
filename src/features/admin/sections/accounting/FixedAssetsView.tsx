@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -367,7 +368,7 @@ function fixedAssetColumns(): ResponsiveColumn<FixedAssetRow>[] {
       key: "acquired",
       label: "Acquired",
       desktopOnly: true,
-      render: (r) => <span className="text-xs">{r.acquiredDate}</span>,
+      render: (r) => <span className="text-xs">{formatIndonesianDate(r.acquiredDate)}</span>,
     },
     {
       key: "accumDep",

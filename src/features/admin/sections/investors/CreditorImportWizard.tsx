@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -653,7 +654,7 @@ export function CreditorImportWizard({ open, onClose, onImported }: Props) {
                         : "0%"}
                     </td>
                     <td className="px-2 py-1 text-neutral-600">
-                      {r.startDate}
+                      {formatIndonesianDate(r.startDate)}
                     </td>
                     <td className="px-2 py-1 text-neutral-600">
                       {r.status ?? "active"}

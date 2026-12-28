@@ -533,7 +533,7 @@ function RiwayatClosingShift({
                 return (
                   <tr key={r.shiftId} className="border-t border-neutral-100">
                     <td className="px-3 py-2 text-neutral-900">
-                      {r.shiftDate}
+                      {formatIndonesianDate(r.shiftDate)}
                     </td>
                     <td className="px-3 py-2">{r.userName}</td>
                     <td className="px-3 py-2 text-right font-mono">

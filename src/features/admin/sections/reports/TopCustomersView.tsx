@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Download, Heart } from "lucide-react";
 import Papa from "papaparse";
@@ -191,11 +192,7 @@ export function TopCustomersView() {
                         {formatRupiah(c.totalSpent)}
                       </td>
                       <td className="px-4 py-3 text-right text-xs text-neutral-500">
-                        {new Date(c.updatedAt).toLocaleDateString("id-ID", {
-                          day: "2-digit",
-                          month: "short",
-                          year: "numeric",
-                        })}
+                        {formatIndonesianDate(new Date(c.updatedAt))}
                       </td>
                     </tr>
                   ))}

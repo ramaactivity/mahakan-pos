@@ -193,7 +193,7 @@ export function ItemPerformanceView() {
                       onClick={() => setSort("qty")}
                     />
                     <SortableHeader
-                      label="Revenue"
+                      label="Pendapatan"
                       thisKey="revenue"
                       activeKey={sort}
                       onClick={() => setSort("revenue")}

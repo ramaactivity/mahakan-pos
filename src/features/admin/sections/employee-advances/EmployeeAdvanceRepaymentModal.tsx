@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
@@ -206,7 +207,7 @@ export function EmployeeAdvanceRepaymentModal({
       <div className="space-y-3">
         <div className="rounded-md border border-mahakan-green-200 bg-mahakan-green-50/40 p-3 text-xs">
           <div className="flex justify-between">
-            <span>Kasbon {advance.issuedDate}</span>
+            <span>Kasbon {formatIndonesianDate(advance.issuedDate)}</span>
             <span className="font-mono font-semibold">
               {formatRupiah(Number(advance.amount))}
             </span>

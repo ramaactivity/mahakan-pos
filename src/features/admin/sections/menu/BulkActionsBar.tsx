@@ -54,7 +54,7 @@ export function BulkActionsBar({
             Mark Available
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setShowPctModal(true)}>
-            Adjust Price %
+            Ubah Harga %
           </Button>
           <Button size="sm" variant="ghost" onClick={onClear}>
             Batal

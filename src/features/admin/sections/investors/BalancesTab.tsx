@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDateTime } from "@/lib/date";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -385,10 +386,7 @@ export function BalancesTab({ canManage }: BalancesTabProps) {
                     <>
                       <span className="text-neutral-900">{w.investorName}</span>
                       <div className="text-[11px] font-normal text-neutral-500">
-                        {new Date(w.occurredAt).toLocaleString("id-ID", {
-                          dateStyle: "short",
-                          timeStyle: "short",
-                        })}
+                        {formatIndonesianDateTime(new Date(w.occurredAt))}
                       </div>
                     </>
                   ),

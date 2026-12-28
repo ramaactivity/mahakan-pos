@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -314,7 +315,7 @@ export function ShareTransactionsTab({ canManage }: ShareTransactionsTabProps) {
                         {t.toInvestorName ?? "(milik usaha)"}
                       </span>
                       <div className="text-[11px] font-normal text-neutral-500">
-                        {new Date(t.occurredAt).toLocaleDateString("id-ID")}
+                        {formatIndonesianDate(new Date(t.occurredAt))}
                       </div>
                     </>
                   ),

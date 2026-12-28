@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDateTime } from "@/lib/date";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, FileText, ImagePlus, Loader2, X } from "lucide-react";
 import {
@@ -404,10 +405,7 @@ export function CashDepositModal({ open, onClose, onSaved, editing }: Props) {
               </p>
               <p className="text-[11px] text-neutral-600">
                 Tersimpan{" "}
-                {new Date(pendingDraft.savedAt).toLocaleString("id-ID", {
-                  dateStyle: "short",
-                  timeStyle: "short",
-                })}{" "}
+                {formatIndonesianDateTime(new Date(pendingDraft.savedAt))}{" "}
                 ·{" "}
                 {pendingDraft.amount
                   ? formatRupiah(Number(pendingDraft.amount))

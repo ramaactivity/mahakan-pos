@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -250,11 +251,11 @@ function PromoCard({
       : "";
   const dateLabel =
     promo.startDate && promo.endDate
-      ? `${promo.startDate} → ${promo.endDate}`
+      ? `${formatIndonesianDate(promo.startDate)} → ${formatIndonesianDate(promo.endDate)}`
       : promo.startDate
-        ? `Mulai ${promo.startDate}`
+        ? `Mulai ${formatIndonesianDate(promo.startDate)}`
         : promo.endDate
-          ? `Sampai ${promo.endDate}`
+          ? `Sampai ${formatIndonesianDate(promo.endDate)}`
           : "Tanpa batas tanggal";
   const usageLabel =
     promo.maxTotalUses !== null

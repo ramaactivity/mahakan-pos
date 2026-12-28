@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import {
@@ -295,7 +296,7 @@ function ReportBody({
                         className="border-t border-neutral-100"
                       >
                         <td className="px-3 py-2">
-                          <div className="text-neutral-900">{r.shiftDate}</div>
+                          <div className="text-neutral-900">{formatIndonesianDate(r.shiftDate)}</div>
                           <div className="text-[11px] text-neutral-500">
                             {new Date(r.openedAt).toLocaleTimeString("id-ID", {
                               hour: "2-digit",

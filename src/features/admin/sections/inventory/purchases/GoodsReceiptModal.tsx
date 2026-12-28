@@ -10,7 +10,7 @@ import {
   receiveGoods,
 } from "@/features/purchases";
 import { formatRupiah } from "@/lib/format";
-import { toJakartaDateOnly } from "@/lib/date";
+import { toJakartaDateOnly, formatIndonesianDate } from "@/lib/date";
 
 const todayIso = () => toJakartaDateOnly(new Date());
 
@@ -168,7 +168,7 @@ export function GoodsReceiptModal({
               placeholder="— Pilih PO —"
               options={pos.map((p) => ({
                 value: p.id,
-                label: `${p.supplierName ?? "Pembelian langsung"} · ${p.purchaseDate} · ${p.itemCount} bahan`,
+                label: `${p.supplierName ?? "Pembelian langsung"} · ${formatIndonesianDate(p.purchaseDate)} · ${p.itemCount} bahan`,
               }))}
               value={poId}
               onValueChange={onPickPo}

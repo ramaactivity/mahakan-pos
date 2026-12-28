@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useEffect, useState } from "react";
 import {
   Plus,
@@ -376,12 +377,12 @@ export function PeriodsView({ viewerRole }: { viewerRole: Role }) {
                   </td>
                   <td className="px-3 py-2 text-xs text-neutral-500">
                     {p.closedAt
-                      ? new Date(p.closedAt).toLocaleDateString("id-ID")
+                      ? formatIndonesianDate(new Date(p.closedAt))
                       : "—"}
                   </td>
                   <td className="px-3 py-2 text-xs text-neutral-500">
                     {p.lockedAt
-                      ? new Date(p.lockedAt).toLocaleDateString("id-ID")
+                      ? formatIndonesianDate(new Date(p.lockedAt))
                       : "—"}
                   </td>
                   <td className="px-3 py-2 text-right">

@@ -82,7 +82,7 @@ function explainError(lastError: string): {
 }
 
 const TABS: Array<{ key: Tab; label: string }> = [
-  { key: "pending", label: "Pending" },
+  { key: "pending", label: "Menunggu" },
   { key: "resolved", label: "Selesai" },
   { key: "abandoned", label: "Diabaikan" },
   { key: "all", label: "Semua" },
@@ -253,18 +253,18 @@ export function JournalRetryQueueSection() {
       <div className="grid gap-3 sm:grid-cols-3">
         <StatCard
           Icon={AlertTriangle}
-          label="Pending"
+          label="Menunggu"
           value={String(pendingCount)}
           accent={pendingCount > 0 ? "danger" : "default"}
           sub={
             pendingCount > 0
-              ? "Klik tab Pending → tap Retry untuk re-post"
-              : "Semua journal ter-post"
+              ? "Buka tab Menunggu, lalu coba lagi satu per satu"
+              : "Semua jurnal sudah tercatat"
           }
         />
         <StatCard
           Icon={CheckCircle2}
-          label="Total Resolved"
+          label="Sudah Selesai"
           value={String(
             rows.filter((r) => r.resolvedAt !== null).length,
           )}
@@ -652,7 +652,7 @@ function StatusBadge({
   status: "pending" | "resolved" | "abandoned";
 }) {
   if (status === "pending") {
-    return <Badge variant="warning">Pending</Badge>;
+    return <Badge variant="warning">Menunggu</Badge>;
   }
   if (status === "resolved") {
     return <Badge variant="success">Resolved</Badge>;

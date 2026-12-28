@@ -101,7 +101,7 @@ export function SettingsSection() {
       <header>
         <h1 className="text-2xl font-bold text-mahakan-green-900">Settings</h1>
         <p className="text-sm text-neutral-700">
-          Konfigurasi outlet, printer, jam operasional, threshold.
+          Konfigurasi outlet, printer, jam operasional, batas peringatan.
         </p>
       </header>
 
@@ -358,14 +358,14 @@ export function SettingsSection() {
         <CardHeader>
           <div className="flex items-start justify-between">
             <CardTitle className="flex items-center gap-2">
-              <ScrollText className="size-5" aria-hidden /> Threshold, Features &amp; Mode Stok
+              <ScrollText className="size-5" aria-hidden /> Batas Peringatan, Fitur &amp; Mode Stok
             </CardTitle>
             {isOwner && (
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => setEdit("tunables")}
-                aria-label="Edit threshold, features &amp; mode stok"
+                aria-label="Edit batas peringatan, fitur &amp; mode stok"
               >
                 <Pencil className="size-4" /> Edit
               </Button>
@@ -379,11 +379,11 @@ export function SettingsSection() {
               value={outlet.settings?.receipt?.showQrRating ? "Aktif" : "Mati"}
             />
             <Field
-              label="Threshold Variance Shift"
-              value={`> ${formatRupiah(outlet.settings?.thresholds?.shiftVarianceAlert ?? 10_000)} = warning`}
+              label="Batas Selisih Kas Shift"
+              value={`> ${formatRupiah(outlet.settings?.thresholds?.shiftVarianceAlert ?? 10_000)} = diberi peringatan`}
             />
             <Field
-              label="HPP Visible ke Staff"
+              label="HPP Terlihat oleh Staff"
               value={outlet.settings?.features?.showHppToStaff ? "Ya" : "Tidak"}
             />
             <Field

@@ -424,7 +424,7 @@ export function ShiftPanel({
           </h2>
           <p className="text-sm text-neutral-700">
             {isOwnShift
-              ? "Snapshot shift kamu — pantau penjualan + kas sebelum tutup."
+              ? "Penjualan dan kas shift kamu sejauh ini."
               : opener?.openedByName
                 ? `Dibuka oleh ${opener.openedByName} (${opener.openedByRole ?? "user"}). Kamu bisa lanjut transaksi di shift ini.`
                 : "Shift outlet sedang berjalan — kamu bisa lanjut transaksi."}
@@ -477,7 +477,7 @@ export function ShiftPanel({
             />
             <Stat
               icon={<TrendingUp className="size-4" aria-hidden />}
-              label="Total Revenue"
+              label="Total Pendapatan"
               value={
                 statsLoading
                   ? "…"
@@ -546,7 +546,7 @@ export function ShiftPanel({
             ) : null}
             <div className="border-t border-dashed border-neutral-200 pt-2">
               <SalesRow
-                label="Total Revenue"
+                label="Total Pendapatan"
                 value={stats.totalRevenue}
                 bold
                 showCount={false}

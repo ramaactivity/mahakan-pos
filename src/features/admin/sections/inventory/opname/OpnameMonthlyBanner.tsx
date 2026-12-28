@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useEffect, useState } from "react";
 import {
   AlertCircle,
@@ -55,18 +56,16 @@ export function OpnameMonthlyBanner({ onTap }: OpnameMonthlyBannerProps) {
   } else if (cadence.activeStatus === "pending_review") {
     tone = "warn";
     Icon = AlertCircle;
-    title = `Opname ${activeLabel} menunggu review`;
+    title = `Opname ${activeLabel} menunggu diperiksa`;
     subtitle =
       "Manajer perlu menyetujui supaya selisihnya masuk ke stok.";
-    cta = "Buka review →";
+    cta = "Periksa →";
   } else if (cadence.hasCompletedThisMonth) {
     tone = "ok";
     Icon = CheckCircle2;
     title = `Opname ${cadence.currentMonthLabel} sudah selesai`;
     subtitle = cadence.lastCompletedAt
-      ? `Selesai ${new Date(cadence.lastCompletedAt).toLocaleDateString("id-ID", {
-          dateStyle: "medium",
-        })}`
+      ? `Selesai ${formatIndonesianDate(new Date(cadence.lastCompletedAt))}`
       : "Bagus, stok aktual sudah cocok dengan sistem.";
     cta = "Lihat detail →";
   } else {

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -684,7 +685,7 @@ function AccountLedgerModal({
                         key={i}
                         className="border-t border-neutral-100 font-mono"
                       >
-                        <td className="px-2 py-1">{e.entryDate}</td>
+                        <td className="px-2 py-1">{formatIndonesianDate(e.entryDate)}</td>
                         <td className="px-2 py-1">{e.entryNumber}</td>
                         <td className="px-2 py-1 text-neutral-700">
                           {e.lineDescription || e.entryDescription}

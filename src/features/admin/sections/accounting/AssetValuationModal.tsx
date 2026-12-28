@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useEffect, useState } from "react";
 import {
   AlertTriangle,
@@ -439,7 +440,7 @@ export function AssetValuationModal({ open, assetId, onClose, onSaved }: Props) 
                           {VALUATION_KINDS.find((k) => k.value === h.kind)
                             ?.label ?? h.kind}
                         </span>{" "}
-                        · {h.effectiveDate} ·{" "}
+                        · {formatIndonesianDate(h.effectiveDate)} ·{" "}
                         {formatRupiah(h.carryingBefore)} →{" "}
                         {formatRupiah(h.carryingAfter)}
                         {h.journalEntryNumber ? (

@@ -148,7 +148,7 @@ export function SetoranTunaiSection({ viewerRole }: Props) {
           active={tab === "pending"}
           onClick={() => setTab("pending")}
         >
-          Pending
+          Menunggu
           {dashboard && dashboard.pendingCount > 0 ? (
             <span className="ml-1.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-warning-500 px-1.5 text-[10px] font-bold text-white">
               {dashboard.pendingCount}
@@ -237,12 +237,12 @@ function AntiFraudBanners({
           <p className="text-xs">
             Pending tertua sudah {dashboard.oldestPendingDays} hari menunggu
             owner approve. Total {dashboard.pendingCount} setoran (
-            {formatRupiah(dashboard.pendingTotal)}). Verify atau reject
-            supaya kas tracking tetap accurate.
+            {formatRupiah(dashboard.pendingTotal)}). Setujui atau tolak
+            supaya catatan kas tetap benar.
           </p>
         </div>
         <Button size="sm" variant="outline" onClick={onSeePending}>
-          Buka Pending
+          Lihat yang menunggu
         </Button>
       </div>,
     );
@@ -284,7 +284,7 @@ function CashOnHandCards({
         value={formatRupiah(dashboard.cashOnHand)}
         sub={
           overThreshold
-            ? `⚠ Lewat threshold ${formatRupiah(dashboard.thresholdIdr)}`
+            ? `Lewat batas ${formatRupiah(dashboard.thresholdIdr)}`
             : "Penjualan tunai − pengeluaran laci − setoran, termasuk setoran lewat jurnal manual"
         }
         accent={overThreshold ? "warning" : "default"}
@@ -302,7 +302,7 @@ function CashOnHandCards({
       />
       <StatCard
         Icon={CheckCircle2}
-        label="Setoran Verified Terakhir"
+        label="Setoran Terverifikasi Terakhir"
         value={
           dashboard.lastVerified
             ? formatRupiah(dashboard.lastVerified.amount)
@@ -317,11 +317,11 @@ function CashOnHandCards({
       />
       <StatCard
         Icon={ClipboardList}
-        label="Pending Verifikasi"
+        label="Menunggu Verifikasi"
         value={String(dashboard.pendingCount)}
         sub={
           hasPending
-            ? `Total ${formatRupiah(dashboard.pendingTotal)} menunggu approve`
+            ? `Total ${formatRupiah(dashboard.pendingTotal)} menunggu disetujui`
             : "Tidak ada antrian"
         }
         accent={hasPending ? "warning" : "default"}

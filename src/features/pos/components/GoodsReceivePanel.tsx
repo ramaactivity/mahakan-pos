@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useCallback, useEffect, useState } from "react";
 import { PackageCheck, Truck } from "lucide-react";
 import { Badge, Button, toast } from "@/components/ui";
@@ -115,7 +116,7 @@ export function GoodsReceivePanel() {
                     <Badge variant="info">PO</Badge>
                   </div>
                   <p className="mt-0.5 text-xs text-neutral-500">
-                    {po.purchaseDate} · {po.itemCount} bahan ·{" "}
+                    {formatIndonesianDate(po.purchaseDate)} · {po.itemCount} bahan ·{" "}
                     <span className="font-mono">{formatRupiah(po.totalAmount)}</span>
                   </p>
                 </div>

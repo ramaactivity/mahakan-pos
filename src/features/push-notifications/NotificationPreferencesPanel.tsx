@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDateTime } from "@/lib/date";
 import { useEffect, useMemo, useState } from "react";
 import { BellOff, Clock, MoonStar } from "lucide-react";
 import {
@@ -296,10 +297,7 @@ function CategoryRow({
           {snoozeActive && pref.snoozeUntil ? (
             <span className="inline-flex items-center gap-1 rounded bg-warning-100 px-1.5 py-0.5 text-[10px] font-medium text-warning-700">
               <Clock className="size-2.5" aria-hidden /> Snooze sampai{" "}
-              {pref.snoozeUntil.toLocaleString("id-ID", {
-                dateStyle: "short",
-                timeStyle: "short",
-              })}
+              {formatIndonesianDateTime(pref.snoozeUntil)}
             </span>
           ) : null}
         </div>

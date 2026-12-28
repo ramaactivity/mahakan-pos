@@ -219,7 +219,7 @@ export function HistoryPanel({
             icon={<ListTree className="size-4" />}
           />
           <StatCard
-            label="Revenue Net"
+            label="Pendapatan Bersih"
             value={formatRupiah(dashboard.netRevenue)}
             tone="success"
             icon={<TrendingUp className="size-4" />}

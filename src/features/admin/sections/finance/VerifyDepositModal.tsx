@@ -24,7 +24,7 @@ import {
 import { getOwnOutlet } from "@/features/outlets";
 import type { CashDeposit } from "@/features/finance/types";
 import { formatRupiah } from "@/lib/format";
-import { formatIndonesianDate } from "@/lib/date";
+import { formatIndonesianDate, formatIndonesianDateTime } from "@/lib/date";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -653,11 +653,7 @@ function AuditContext({ deposit }: { deposit: CashDeposit }) {
         <span>
           Submitted{" "}
           <strong>
-            {new Date(deposit.createdAt).toLocaleString("id-ID", {
-              dateStyle: "medium",
-              timeStyle: "short",
-              timeZone: "Asia/Jakarta",
-            })}
+            {formatIndonesianDateTime(new Date(deposit.createdAt))}
           </strong>
         </span>
       </div>

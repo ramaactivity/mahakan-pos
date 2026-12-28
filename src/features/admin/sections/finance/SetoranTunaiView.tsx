@@ -30,8 +30,8 @@ type DepositRow = CashDeposit & {
 };
 
 const STATUS_LABEL: Record<CashDepositStatus, string> = {
-  pending_verification: "Pending",
-  verified: "Verified",
+  pending_verification: "Menunggu",
+  verified: "Terverifikasi",
   rejected: "Rejected",
 };
 
@@ -97,8 +97,8 @@ export function SetoranTunaiView({ viewerRole }: Props) {
 
   const filterChips: Array<{ key: typeof filter; label: string }> = [
     { key: "all", label: "Semua" },
-    { key: "pending_verification", label: "Pending" },
-    { key: "verified", label: "Verified" },
+    { key: "pending_verification", label: "Menunggu" },
+    { key: "verified", label: "Terverifikasi" },
     { key: "rejected", label: "Rejected" },
   ];
 

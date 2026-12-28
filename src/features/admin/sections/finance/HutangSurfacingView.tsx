@@ -84,7 +84,7 @@ export function HutangSurfacingView() {
           accent="warning"
         />
         <KpiCard
-          label="Overdue"
+          label="Lewat Jatuh Tempo"
           value={`${overdue.length}× · ${formatRupiah(overdue.reduce((s, r) => s + r.totalAmount, 0))}`}
           accent="danger"
         />

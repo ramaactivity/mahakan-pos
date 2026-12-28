@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -988,11 +989,7 @@ function formatRelativeAdmin(date: Date): string {
   if (hr < 24) return `${hr} jam lalu`;
   const days = Math.floor(hr / 24);
   if (days < 7) return `${days} hari lalu`;
-  return date.toLocaleDateString("id-ID", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  return formatIndonesianDate(date);
 }
 
 interface TaskFormModalProps {

@@ -207,7 +207,7 @@ export function MenuEngineeringView() {
 function SummaryHeader({ data }: { data: MenuEngineeringResult }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <SummaryStat label="Revenue total" value={formatRupiah(data.totals.revenue)} />
+      <SummaryStat label="Total pendapatan" value={formatRupiah(data.totals.revenue)} />
       <SummaryStat
         label="HPP total"
         value={data.totals.cogs > 0 ? formatRupiah(data.totals.cogs) : "—"}

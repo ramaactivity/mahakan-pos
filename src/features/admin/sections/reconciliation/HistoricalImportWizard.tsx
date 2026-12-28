@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -87,7 +88,7 @@ export function HistoricalImportWizard() {
     const suggested = suggestColumnMapping(hdrs);
     setMapping(suggested);
     setSourceLabel(
-      `${file.name.replace(/\.csv$/i, "")} — ${new Date().toLocaleDateString("id-ID")}`,
+      `${file.name.replace(/\.csv$/i, "")} — ${formatIndonesianDate(new Date())}`,
     );
   }
 
@@ -616,7 +617,7 @@ function Step3Preview({
                     key={r.businessDate}
                     className="border-t border-neutral-100 font-mono"
                   >
-                    <td className="px-2 py-1">{r.businessDate}</td>
+                    <td className="px-2 py-1">{formatIndonesianDate(r.businessDate)}</td>
                     <td className="px-2 py-1 text-right">
                       {formatRupiah(r.grossRevenue)}
                     </td>

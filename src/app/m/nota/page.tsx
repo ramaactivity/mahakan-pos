@@ -231,7 +231,7 @@ function StatusBadge({ status }: { status: PublicNotaArchive["status"] }) {
     );
   return (
     <span className="rounded-full bg-warning-100 px-1.5 py-0.5 text-[10px] font-bold text-warning-500">
-      Pending
+      Menunggu
     </span>
   );
 }

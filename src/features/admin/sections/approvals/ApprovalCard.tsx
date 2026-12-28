@@ -223,7 +223,7 @@ function StatusBadge({ status }: { status: UnifiedApprovalItem["status"] }) {
     UnifiedApprovalItem["status"],
     { label: string; variant: "info" | "success" | "danger" | "neutral" | "warning" }
   > = {
-    pending: { label: "Pending", variant: "info" },
+    pending: { label: "Menunggu", variant: "info" },
     approved: { label: "Approved", variant: "success" },
     rejected: { label: "Ditolak", variant: "danger" },
     cancelled: { label: "Dibatalkan", variant: "neutral" },

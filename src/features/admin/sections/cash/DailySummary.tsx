@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useEffect, useState } from "react";
 import {
   Card,
@@ -71,16 +72,16 @@ export function DailySummary() {
           </div>
         </div>
       ) : !summary ? (
-        <p className="text-sm text-danger-500">Gagal load data</p>
+        <p className="text-sm text-danger-500">Data gagal dimuat</p>
       ) : (
         <div className="space-y-4">
           {/* Top: net cash flow */}
           <Card variant="emphasis">
             <CardHeader>
               <CardTitle className="text-base text-mahakan-green-900">
-                Net Cash Flow
+                Arus Kas Bersih
               </CardTitle>
-              <CardDescription>{summary.date}</CardDescription>
+              <CardDescription>{formatIndonesianDate(summary.date)}</CardDescription>
             </CardHeader>
             <CardContent>
               <p

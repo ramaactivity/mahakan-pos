@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -1567,7 +1568,7 @@ function SettlementRevisionModal({
         <div className="space-y-3">
           <div className="rounded-lg bg-neutral-50 p-3 text-xs">
             <p className="font-medium text-neutral-900">
-              {ctx.channelLabel} · {ctx.entryDate}
+              {ctx.channelLabel} · {formatIndonesianDate(ctx.entryDate)}
             </p>
             <div className="mt-1.5 flex justify-between">
               <span className="text-neutral-600">Tercatat di sistem</span>

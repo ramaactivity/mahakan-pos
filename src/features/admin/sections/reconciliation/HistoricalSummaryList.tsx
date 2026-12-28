@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Pencil, Trash2 } from "lucide-react";
@@ -79,7 +80,7 @@ export function HistoricalSummaryList({
   async function handleDelete(row: HistoricalDailySummaryRow) {
     if (
       !confirm(
-        `Hapus data ${row.businessDate}? Aksi ini tidak bisa di-undo. Lanjut?`,
+        `Hapus data ${formatIndonesianDate(row.businessDate)}? Aksi ini tidak bisa di-undo. Lanjut?`,
       )
     )
       return;
@@ -88,7 +89,7 @@ export function HistoricalSummaryList({
       toast.error(res.error.message);
       return;
     }
-    toast.success(`Data ${row.businessDate} dihapus`);
+    toast.success(`Data ${formatIndonesianDate(row.businessDate)} dihapus`);
     refresh();
   }
 
@@ -159,7 +160,7 @@ export function HistoricalSummaryList({
                       key={r.id}
                       className="border-b border-neutral-100 hover:bg-mahakan-green-50/20"
                     >
-                      <td className="px-3 py-2 font-mono">{r.businessDate}</td>
+                      <td className="px-3 py-2 font-mono">{formatIndonesianDate(r.businessDate)}</td>
                       <td className="px-3 py-2 text-right font-mono">
                         {formatRupiah(r.grossRevenue)}
                       </td>
@@ -331,7 +332,7 @@ function HistoricalEditModal({
     <Modal
       open
       onClose={onClose}
-      title={`Edit Historis ${row.businessDate}`}
+      title={`Edit Historis ${formatIndonesianDate(row.businessDate)}`}
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={onClose} disabled={submitting}>

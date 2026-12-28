@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDateTime } from "@/lib/date";
 import { useMemo, useState } from "react";
 import {
   AlertCircle,
@@ -163,20 +164,17 @@ export function OpnameReviewView({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold text-neutral-900">
-                Review Opname {detail.periodLabel}
+                Periksa Opname {detail.periodLabel}
               </h2>
               <p className="text-xs text-neutral-600">
                 Disubmit{" "}
                 {detail.submittedAt
-                  ? new Date(detail.submittedAt).toLocaleString("id-ID", {
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    })
+                  ? formatIndonesianDateTime(new Date(detail.submittedAt))
                   : "—"}{" "}
                 oleh {detail.submittedByName ?? "—"}
               </p>
             </div>
-            <Badge variant="warning">Menunggu review</Badge>
+            <Badge variant="warning">Menunggu diperiksa</Badge>
           </div>
         </CardHeader>
         <CardContent className="space-y-3 pt-1">
@@ -220,7 +218,7 @@ export function OpnameReviewView({
                 onClick={() => setConfirmFinalize(true)}
                 disabled={stats.countedLines === 0}
               >
-                <CheckCircle2 className="size-4" aria-hidden /> Finalize
+                <CheckCircle2 className="size-4" aria-hidden /> Setujui
                 (Tulis Adjust)
               </Button>
             ) : (
@@ -384,8 +382,8 @@ export function OpnameReviewView({
       <Modal
         open={confirmFinalize}
         onClose={() => setConfirmFinalize(false)}
-        title="Finalize opname?"
-        description={`Akan dibuat ${stats.surplusLines + stats.shortageLines} adjust movements. Stok bahan akan di-update sesuai hasil count.`}
+        title="Setujui opname ini?"
+        description={`${stats.surplusLines + stats.shortageLines} bahan akan disesuaikan. Stoknya mengikuti hasil hitungan.`}
         size="md"
         footer={
           <>
@@ -397,7 +395,7 @@ export function OpnameReviewView({
               Batal
             </Button>
             <Button onClick={onFinalize} loading={finalizing}>
-              Finalize
+              Setujui
             </Button>
           </>
         }

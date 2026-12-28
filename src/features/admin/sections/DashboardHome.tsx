@@ -289,7 +289,7 @@ export function DashboardHome({ user, onNavigate }: DashboardHomeProps) {
           <p className="text-sm text-neutral-700">
             {isCurrentMonth
               ? `Ringkasan operasional hari ini · ${report?.date ?? ""}`
-              : `Ringkasan bulan ${mtdRange.label} · ${mtdRange.fromDate} → ${mtdRange.toDate}`}
+              : `Ringkasan bulan ${mtdRange.label} · ${formatIndonesianDate(mtdRange.fromDate)} → ${formatIndonesianDate(mtdRange.toDate)}`}
           </p>
         </div>
         <MonthSwitcher
@@ -980,7 +980,7 @@ function HrAttendanceCard({
           </p>
         ) : (
           <div className="grid grid-cols-3 gap-3">
-            <HrMetric label="On Floor" value={onFloor} tone="active" />
+            <HrMetric label="Sedang Kerja" value={onFloor} tone="active" />
             <HrMetric label="Selesai" value={done} tone="done" />
             <HrMetric label="Belum" value={belum} tone="muted" />
           </div>
@@ -1026,7 +1026,7 @@ function HrPayrollCard({
     period?.status === "draft"
       ? { variant: "warning" as const, label: "Draft" }
       : period?.status === "finalized"
-        ? { variant: "info" as const, label: "Finalized" }
+        ? { variant: "info" as const, label: "Final" }
         : null;
   return (
     <Card
@@ -1288,8 +1288,8 @@ function PendingDepositBanner({
         </p>
         <p className="text-xs text-neutral-700">
           {oldestDays !== null && oldestDays >= 1
-            ? `Tertua: ${oldestDays} hari lalu${oldestDays >= 3 ? " — sudah lewat 3 hari, mohon segera review" : ""}`
-            : "Pending dibuat hari ini"}
+            ? `Tertua: ${oldestDays} hari lalu${oldestDays >= 3 ? " — sudah lewat 3 hari, mohon segera diperiksa" : ""}`
+            : "Dicatat hari ini"}
         </p>
       </div>
       <span className="text-xs font-medium text-neutral-700 group-hover:underline">

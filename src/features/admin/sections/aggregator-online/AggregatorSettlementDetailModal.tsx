@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate, formatIndonesianDateTime } from "@/lib/date";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -203,10 +204,7 @@ export function AggregatorSettlementDetailModal({
               <Row label="Dicatat">
                 <span className="text-neutral-700">
                   {data.createdByName ?? "—"} ·{" "}
-                  {new Date(data.createdAt).toLocaleString("id-ID", {
-                    dateStyle: "short",
-                    timeStyle: "short",
-                  })}
+                  {formatIndonesianDateTime(new Date(data.createdAt))}
                 </span>
               </Row>
             </CardContent>
@@ -258,7 +256,7 @@ export function AggregatorSettlementDetailModal({
                           <td className="px-2 py-1 text-neutral-400">
                             {idx + 1}
                           </td>
-                          <td className="px-2 py-1">{li.date}</td>
+                          <td className="px-2 py-1">{formatIndonesianDate(li.date)}</td>
                           <td className="px-2 py-1 font-mono">
                             {li.orderNo ?? "—"}
                           </td>

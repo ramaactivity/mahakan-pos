@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDownCircle, Copy, Pencil, Plus, Trash2, X } from "lucide-react";
 import {
@@ -363,7 +364,7 @@ export function ExpensesList({ createdBy }: ExpensesListProps) {
                           </td>
                         ) : null}
                         <td className="px-4 py-3 font-mono text-xs">
-                          {e.expenseDate}
+                          {formatIndonesianDate(e.expenseDate)}
                         </td>
                         <td className="px-4 py-3">
                           <Badge
@@ -596,7 +597,7 @@ export function ExpensesList({ createdBy }: ExpensesListProps) {
               if (!exp) return null;
               return (
                 <li key={id}>
-                  {exp.expenseDate} · {exp.description} ·{" "}
+                  {formatIndonesianDate(exp.expenseDate)} · {exp.description} ·{" "}
                   <span className="font-mono">{formatRupiah(exp.amount)}</span>
                 </li>
               );
@@ -622,7 +623,7 @@ export function ExpensesList({ createdBy }: ExpensesListProps) {
         title="Duplikat Pengeluaran"
         description={
           duplicateSource
-            ? `"${duplicateSource.description}" · ${formatRupiah(duplicateSource.amount)} · ${duplicateSource.expenseDate}`
+            ? `"${duplicateSource.description}" · ${formatRupiah(duplicateSource.amount)} · ${formatIndonesianDate(duplicateSource.expenseDate)}`
             : ""
         }
         size="md"

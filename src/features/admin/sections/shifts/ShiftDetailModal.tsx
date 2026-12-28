@@ -23,7 +23,7 @@ import {
   listExpenseCategories,
   type ExpenseCategory,
 } from "@/features/cash";
-import { toJakartaDateOnly } from "@/lib/date";
+import { toJakartaDateOnly, formatIndonesianDate } from "@/lib/date";
 import { useSession } from "@/features/auth/SessionProvider";
 import { hasPermission } from "@/lib/auth/rbac";
 import type { PublicUser } from "@/features/users";
@@ -815,7 +815,7 @@ function PettyTable({
             {rows.map((r) => (
               <tr key={r.id}>
                 <td className="px-3 py-1.5 text-xs">
-                  <span className="font-mono text-neutral-600">{r.date}</span>
+                  <span className="font-mono text-neutral-600">{formatIndonesianDate(r.date)}</span>
                   <span className="ml-1 text-neutral-400">·</span>
                   <span className="ml-1 text-neutral-600">{r.time}</span>
                 </td>

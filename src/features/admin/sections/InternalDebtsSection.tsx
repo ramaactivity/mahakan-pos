@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -559,7 +560,7 @@ export function InternalDebtsSection({ viewerRole }: InternalDebtsSectionProps) 
                   {entries.map((e) => (
                     <tr key={e.id} className="hover:bg-neutral-50">
                       <td className="px-3 py-2 text-xs text-neutral-700">
-                        {new Date(e.occurredAt).toLocaleDateString("id-ID")}
+                        {formatIndonesianDate(new Date(e.occurredAt))}
                       </td>
                       <td className="px-3 py-2 text-neutral-900">
                         {e.partyName}
@@ -670,7 +671,7 @@ export function InternalDebtsSection({ viewerRole }: InternalDebtsSectionProps) 
                   {repayments.map((r) => (
                     <tr key={r.id} className="hover:bg-neutral-50">
                       <td className="px-3 py-2 text-xs text-neutral-700">
-                        {new Date(r.occurredAt).toLocaleDateString("id-ID")}
+                        {formatIndonesianDate(new Date(r.occurredAt))}
                       </td>
                       <td className="px-3 py-2 text-neutral-900">
                         {r.partyName}

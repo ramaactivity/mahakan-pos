@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useEffect, useMemo, useState } from "react";
 import {
   ClipboardList,
@@ -446,7 +447,7 @@ export function PurchasesView({
                   {sortedItems.map((p) => (
                     <tr key={p.id} className="hover:bg-neutral-50">
                       <td className="px-4 py-3 font-mono text-xs">
-                        {p.purchaseDate}
+                        {formatIndonesianDate(p.purchaseDate)}
                         {/* Sesi AE-219b — jangan biarkan baris dari luar
                             rentang terlihat seperti bagian bulan ini. */}
                         {p.outsideRange ? (
@@ -481,7 +482,7 @@ export function PurchasesView({
                         {PAYMENT_LABELS[p.paymentMethod]}
                         {p.paymentMethod === "top" && p.dueDate ? (
                           <p className="text-[11px] text-neutral-500">
-                            Due {p.dueDate}
+                            Jatuh tempo {formatIndonesianDate(p.dueDate)}
                           </p>
                         ) : null}
                       </td>
@@ -679,7 +680,7 @@ function PurchaseDetailModal({
     <Modal
       open={true}
       onClose={onClose}
-      title={`Detail Pembelian — ${detail.purchaseDate}`}
+      title={`Detail Pembelian — ${formatIndonesianDate(detail.purchaseDate)}`}
       description={`${detail.supplierName ?? "Walk-in / Pasar"}${
         detail.invoiceNo ? ` · ${detail.invoiceNo}` : ""
       }`}

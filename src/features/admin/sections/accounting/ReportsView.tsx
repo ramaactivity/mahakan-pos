@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useEffect, useMemo, useState } from "react";
 import {
   BarChart3,
@@ -1379,7 +1380,7 @@ function GeneralLedgerTab({
                         </span>
                       </button>
                     </td>
-                    <td className="whitespace-nowrap px-2 py-1">{e.entryDate}</td>
+                    <td className="whitespace-nowrap px-2 py-1">{formatIndonesianDate(e.entryDate)}</td>
                     <td className="whitespace-nowrap px-2 py-1 font-mono text-xs">
                       {e.entryNumber}
                     </td>

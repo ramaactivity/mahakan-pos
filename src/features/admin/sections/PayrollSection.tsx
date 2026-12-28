@@ -69,8 +69,8 @@ import { cn } from "@/lib/utils";
 const STATUS_LABELS: Record<PayrollStatus, { variant: "warning" | "info" | "success"; label: string }> =
   {
     draft: { variant: "warning", label: "Draft" },
-    finalized: { variant: "info", label: "Finalized" },
-    paid: { variant: "success", label: "Paid" },
+    finalized: { variant: "info", label: "Final" },
+    paid: { variant: "success", label: "Dibayar" },
   };
 
 interface PayrollSectionProps {
@@ -696,7 +696,7 @@ export function PayrollSection({ viewerRole }: PayrollSectionProps) {
                             disabled={selectedPeriod.status !== "draft"}
                           >
                             <Lock className="size-3.5" aria-hidden />{" "}
-                            Finalize
+                            Kunci Payroll
                           </Button>
                           <Button
                             size="sm"

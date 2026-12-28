@@ -107,7 +107,7 @@ export function KasOwnerPanel({ viewerRole }: Props) {
             <Landmark className="size-5" aria-hidden /> Kas & Setoran
           </h2>
           <p className="text-xs text-neutral-600">
-            Cek kas tersedia, verify setoran pending, catat setoran manual.
+            Cek kas tersedia, periksa setoran yang menunggu, catat setoran.
           </p>
         </div>
         {canCreate ? (
@@ -137,13 +137,13 @@ export function KasOwnerPanel({ viewerRole }: Props) {
             />
             <MiniStat
               Icon={CheckCircle2}
-              label="Verified Bulan Ini"
+              label="Disetor Bulan Ini"
               value={formatRupiah(dashboard.totalDepositedThisMonth)}
               accent="success"
             />
             <MiniStat
               Icon={ClipboardList}
-              label="Pending"
+              label="Menunggu"
               value={String(dashboard.pendingCount)}
               sub={
                 dashboard.pendingCount > 0

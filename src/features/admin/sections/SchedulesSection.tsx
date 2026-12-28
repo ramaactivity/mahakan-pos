@@ -1386,7 +1386,7 @@ function AttendanceDetailModal({
           <div className="grid grid-cols-2 gap-2">
             <div className="rounded-md border border-neutral-200 bg-white p-3">
               <div className="text-[10px] uppercase tracking-wider text-neutral-500">
-                Clock In
+                Jam Masuk
               </div>
               <div className="mt-0.5 font-mono text-base font-semibold text-neutral-900">
                 {clockInTime ?? "—"}

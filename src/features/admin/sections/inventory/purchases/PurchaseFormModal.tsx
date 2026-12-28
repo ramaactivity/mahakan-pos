@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDateTime } from "@/lib/date";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import {
@@ -1005,10 +1006,7 @@ export function PurchaseFormModal({
                 </p>
                 <p className="mt-0.5 text-[11px] text-neutral-700">
                   Tersimpan{" "}
-                  {new Date(pendingDraft.savedAt).toLocaleString("id-ID", {
-                    dateStyle: "short",
-                    timeStyle: "short",
-                  })}{" "}
+                  {formatIndonesianDateTime(new Date(pendingDraft.savedAt))}{" "}
                   · {draftSummary(pendingDraft)}
                 </p>
               </div>

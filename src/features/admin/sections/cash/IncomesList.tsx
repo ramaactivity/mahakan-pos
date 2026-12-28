@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useEffect, useState } from "react";
 import { ArrowUpCircle, Pencil, Plus, Trash2 } from "lucide-react";
 import {
@@ -161,7 +162,7 @@ export function IncomesList({ createdBy }: IncomesListProps) {
                   {incomes.map((i) => (
                     <tr key={i.id} className="hover:bg-neutral-50">
                       <td className="px-4 py-3 font-mono text-xs">
-                        {i.incomeDate}
+                        {formatIndonesianDate(i.incomeDate)}
                       </td>
                       <td className="px-4 py-3 text-neutral-700">
                         {i.description}

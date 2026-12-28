@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Download, RefreshCw } from "lucide-react";
 import Papa from "papaparse";
@@ -256,10 +257,10 @@ export function HppView() {
                       dari current_stock (bukan dari opname). Untuk
                       akurasi, jalankan opname di awal + akhir periode.
                       {report.opnameRefs.stockAwalSessionDate
-                        ? ` · Opname Awal: ${report.opnameRefs.stockAwalSessionDate}`
+                        ? ` · Opname Awal: ${formatIndonesianDate(report.opnameRefs.stockAwalSessionDate)}`
                         : " · Opname Awal: belum ada"}
                       {report.opnameRefs.stockAkhirSessionDate
-                        ? ` · Opname Akhir: ${report.opnameRefs.stockAkhirSessionDate}`
+                        ? ` · Opname Akhir: ${formatIndonesianDate(report.opnameRefs.stockAkhirSessionDate)}`
                         : " · Opname Akhir: belum ada"}
                     </p>
                   </div>

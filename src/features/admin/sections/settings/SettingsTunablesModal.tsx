@@ -211,7 +211,7 @@ export function SettingsTunablesModal({ open, outlet, onClose, onSaved }: Props)
   async function onSubmit() {
     if (submitting) return;
     if (parsedVariance < 0) {
-      setError("Threshold harus angka non-negatif");
+      setError("Batas harus angka 0 atau lebih");
       return;
     }
     if (footer.length > 200) {
@@ -468,7 +468,7 @@ export function SettingsTunablesModal({ open, outlet, onClose, onSaved }: Props)
     <Modal
       open={open}
       onClose={onClose}
-      title="Receipt, Threshold & Feature Flags"
+      title="Struk, Batas Peringatan & Fitur"
       size="3xl"
       footer={
         <>
@@ -506,10 +506,10 @@ export function SettingsTunablesModal({ open, outlet, onClose, onSaved }: Props)
 
         <section>
           <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-mahakan-green-900">
-            Threshold
+            Batas Peringatan
           </h3>
           <Input
-            label="Alert variance shift (Rp)"
+            label="Batas selisih kas shift (Rp)"
             type="text"
             inputMode="numeric"
             value={variance}

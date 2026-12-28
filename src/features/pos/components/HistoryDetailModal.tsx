@@ -425,7 +425,7 @@ export function HistoryDetailModal({
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge status={trx.status} />
                 {correctionState?.pendingCorrection ? (
-                  <Badge variant="warning">Koreksi Pending</Badge>
+                  <Badge variant="warning">Koreksi Menunggu</Badge>
                 ) : null}
               </div>
               <span className="font-mono text-base font-bold text-neutral-900">

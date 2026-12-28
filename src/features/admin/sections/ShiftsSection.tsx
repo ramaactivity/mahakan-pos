@@ -110,13 +110,13 @@ export function ShiftsSection({ viewerRole }: ShiftsSectionProps) {
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-mahakan-green-900">
-            Shift History
+            Riwayat Shift
           </h1>
           <p className="text-sm text-neutral-700">
             Riwayat shift semua kasir.{" "}
             {flaggedCount > 0 ? (
               <span className="font-medium text-danger-500">
-                {flaggedCount} shift dengan variance &gt; {formatRupiah(
+                {flaggedCount} shift dengan selisih kas &gt; {formatRupiah(
                   VARIANCE_THRESHOLD,
                 )}
               </span>
@@ -136,7 +136,7 @@ export function ShiftsSection({ viewerRole }: ShiftsSectionProps) {
             variant={varianceFilter === "flag" ? "primary" : "outline"}
             onClick={() => setVarianceFilter("flag")}
           >
-            <AlertTriangle className="size-4" aria-hidden /> Flagged (
+            <AlertTriangle className="size-4" aria-hidden /> Perlu Dicek (
             {flaggedCount})
           </Button>
         </div>

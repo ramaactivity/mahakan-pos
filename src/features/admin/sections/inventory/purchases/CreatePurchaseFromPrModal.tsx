@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDateTime } from "@/lib/date";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -716,10 +717,7 @@ function Step1Picker({
               </p>
               <p className="text-xs text-neutral-500">
                 {pr.createdByName ?? "—"} ·{" "}
-                {pr.createdAt.toLocaleString("id-ID", {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                })}
+                {formatIndonesianDateTime(pr.createdAt)}
               </p>
               {pr.notes ? (
                 <p className="mt-1 line-clamp-1 text-[11px] italic text-neutral-500">

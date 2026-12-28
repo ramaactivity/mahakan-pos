@@ -19,14 +19,20 @@ export function toJakartaDate(input: Date | string): Date {
   return toZonedTime(d, JAKARTA_TZ);
 }
 
-/** Format as DD/MM/YYYY (Indonesian convention). Operates on WIB-adjusted date. */
+/** Format as DD/MM/YYYY (Indonesian convention). Operates on WIB-adjusted date.
+ * An unparseable string (e.g. a bad cell in a CSV preview) comes back as is:
+ * date-fns throws on it, which would take the whole screen down. */
 export function formatIndonesianDate(input: Date | string): string {
-  return format(toJakartaDate(input), "dd/MM/yyyy");
+  const d = toJakartaDate(input);
+  return Number.isNaN(d.getTime()) ? String(input) : format(d, "dd/MM/yyyy");
 }
 
 /** Format as DD/MM/YYYY HH:mm WIB. */
 export function formatIndonesianDateTime(input: Date | string): string {
-  return `${format(toJakartaDate(input), "dd/MM/yyyy HH:mm")} WIB`;
+  const d = toJakartaDate(input);
+  return Number.isNaN(d.getTime())
+    ? String(input)
+    : `${format(d, "dd/MM/yyyy HH:mm")} WIB`;
 }
 
 /** Format as HH:mm (WIB). */

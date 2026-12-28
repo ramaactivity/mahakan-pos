@@ -71,6 +71,7 @@ describe("date.ts (WIB UTC+7)", () => {
 
   it("formatIndonesianDate is DD/MM/YYYY (WIB)", () => {
     expect(formatIndonesianDate(SAMPLE_UTC)).toBe("25/04/2026");
+    expect(formatIndonesianDate("bukan tanggal")).toBe("bukan tanggal");
   });
 
   it("formatIndonesianDateTime adds WIB suffix", () => {

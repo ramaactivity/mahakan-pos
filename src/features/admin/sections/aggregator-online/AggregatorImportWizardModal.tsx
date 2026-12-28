@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -730,7 +731,7 @@ function Step2({
                 <tbody className="divide-y divide-neutral-100">
                   {parseResult.rows.slice(0, 5).map((r, i) => (
                     <tr key={i}>
-                      <td className="px-2 py-1">{r.date}</td>
+                      <td className="px-2 py-1">{formatIndonesianDate(r.date)}</td>
                       <td className="px-2 py-1 text-right font-mono">
                         {formatRupiah(r.grossAmount)}
                       </td>

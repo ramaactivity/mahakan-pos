@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDateTime } from "@/lib/date";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
@@ -544,10 +545,7 @@ export function OpnameCountView({
               </h2>
               <p className="text-xs text-neutral-600">
                 Mulai{" "}
-                {new Date(detail.startedAt).toLocaleString("id-ID", {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                })}{" "}
+                {formatIndonesianDateTime(new Date(detail.startedAt))}{" "}
                 oleh {detail.startedByName ?? "—"}
               </p>
             </div>
@@ -583,8 +581,8 @@ export function OpnameCountView({
               onClick={() => setSubmitOpen(true)}
               disabled={stats.countedLines === 0}
             >
-              <CheckCircle2 className="size-4" aria-hidden /> Submit untuk
-              Review
+              <CheckCircle2 className="size-4" aria-hidden /> Kirim untuk
+              Diperiksa
             </Button>
             {canAddItem ? (
               <Button
@@ -853,8 +851,8 @@ export function OpnameCountView({
       <Modal
         open={submitOpen}
         onClose={() => setSubmitOpen(false)}
-        title="Submit opname untuk review?"
-        description="Setelah disubmit, sesi terkunci dan menunggu manager untuk finalize. Manager bisa reopen kalau perlu revisi."
+        title="Kirim opname untuk diperiksa?"
+        description="Setelah dikirim, sesi terkunci dan menunggu persetujuan manajer. Manajer bisa membukanya lagi kalau perlu dibetulkan."
         size="md"
         footer={
           <>
@@ -866,7 +864,7 @@ export function OpnameCountView({
               Batal
             </Button>
             <Button onClick={onSubmitSession} loading={submitting}>
-              Submit
+              Kirim
             </Button>
           </>
         }

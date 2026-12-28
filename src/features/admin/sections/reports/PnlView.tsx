@@ -95,7 +95,7 @@ export function PnlView({ viewerRole }: PnlViewProps) {
             </Badge>
           </h2>
           <p className="text-xs text-neutral-500">
-            Revenue vs expenses sederhana — bukan akuntansi resmi.
+            Pendapatan dikurangi pengeluaran, versi sederhana. Bukan laporan akuntansi resmi.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -178,7 +178,7 @@ export function PnlView({ viewerRole }: PnlViewProps) {
                 </h3>
                 <div className="space-y-1.5 rounded-md border border-neutral-200 bg-white p-3">
                   <Row
-                    label="POS Revenue"
+                    label="Pendapatan POS"
                     value={formatRupiah(report.income.posRevenue)}
                   />
                   <Row

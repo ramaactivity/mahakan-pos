@@ -294,7 +294,7 @@ export function EmployeeFormModal({
 
   async function handleDeleteEntry(entry: EmployeeCareerHistoryEntry) {
     if (!initial) return;
-    const label = `${entry.position ?? "—"} (${entry.effectiveDate})`;
+    const label = `${entry.position ?? "—"} (${formatIndonesianDate(entry.effectiveDate)})`;
     if (!confirm(`Hapus riwayat karir "${label}"? Tindakan ini akan tercatat di audit log.`)) {
       return;
     }

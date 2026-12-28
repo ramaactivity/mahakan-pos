@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -77,11 +78,7 @@ function todayJakartaIso(): string {
 
 function formatTanggal(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("id-ID", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+  return formatIndonesianDate(new Date(iso));
 }
 
 const PAY_OPTIONS: Array<{ value: PaymentMethod; label: string }> = [
@@ -238,7 +235,7 @@ export function TopTrackerView() {
       return;
     }
     toast.success(
-      `Tanggal pembayaran dipindah ${res.data.previousDate} → ${res.data.paymentDate}` +
+      `Tanggal pembayaran dipindah ${formatIndonesianDate(res.data.previousDate)} → ${formatIndonesianDate(res.data.paymentDate)}` +
         (res.data.journalMoved ? " (jurnal ikut dipindah)" : ""),
     );
     setFixTarget(null);
@@ -430,7 +427,7 @@ export function TopTrackerView() {
                     return (
                       <tr key={p.id} className="hover:bg-neutral-50">
                         <td className="px-4 py-3 font-mono text-xs">
-                          {p.purchaseDate}
+                          {formatIndonesianDate(p.purchaseDate)}
                         </td>
                         <td className="px-4 py-3">
                           {p.supplierName ?? (
@@ -451,7 +448,7 @@ export function TopTrackerView() {
                               <Badge variant={dueTone}>{dueText}</Badge>
                               {p.dueDate ? (
                                 <p className="mt-0.5 text-[11px] text-neutral-500">
-                                  {p.dueDate}
+                                  {formatIndonesianDate(p.dueDate)}
                                 </p>
                               ) : null}
                             </>

@@ -232,7 +232,7 @@ function ReportContent({ report }: { report: DailySalesReport }) {
     <div className="space-y-4">
       <div className="grid gap-4 md:grid-cols-3">
         <StatCard
-          title="Revenue"
+          title="Pendapatan"
           value={formatRupiah(metrics.revenue)}
           subtitle={`${metrics.transactionCount} transaksi`}
         />

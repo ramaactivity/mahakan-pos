@@ -49,8 +49,8 @@ const STATUS_FILTERS: Array<{
   key: StatusFilterKey;
   label: string;
 }> = [
-  { key: "pending", label: "Pending" },
-  { key: "approved", label: "Approved" },
+  { key: "pending", label: "Menunggu" },
+  { key: "approved", label: "Disetujui" },
   { key: "rejected", label: "Ditolak" },
   { key: "cancelled", label: "Dibatalkan" },
   { key: "all", label: "Semua" },

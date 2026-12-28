@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -311,7 +312,7 @@ export function ClosingView({ viewerRole }: { viewerRole: Role }) {
                   <span className="font-mono font-medium">
                     {preview.closingEntry.entryNumber}
                   </span>{" "}
-                  bertanggal {preview.closingEntry.entryDate}. Cari nomor itu di
+                  bertanggal {formatIndonesianDate(preview.closingEntry.entryDate)}. Cari nomor itu di
                   tab Jurnal untuk melihat barisnya.
                 </span>
               </div>

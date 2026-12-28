@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate, formatIndonesianDateTime } from "@/lib/date";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -139,7 +140,7 @@ export function PurchaseRequestDetailModal({
       open={request !== null}
       onClose={onClose}
       title={formatRequestLabel(request)}
-      description={`Dibuat ${request.createdByName ?? "—"} · ${request.createdAt.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}`}
+      description={`Dibuat ${request.createdByName ?? "—"} · ${formatIndonesianDateTime(request.createdAt)}`}
       size="xl"
     >
       <div className="space-y-4">
@@ -215,7 +216,7 @@ export function PurchaseRequestDetailModal({
                   <span className="font-mono">
                     PO #{po.id.slice(0, 8)}
                     {po.invoiceNo ? ` · ${po.invoiceNo}` : ""} ·{" "}
-                    {po.supplierName ?? "Direct"} · {po.purchaseDate}
+                    {po.supplierName ?? "Direct"} · {formatIndonesianDate(po.purchaseDate)}
                   </span>
                   <span className="flex items-center gap-2 shrink-0">
                     <Badge
@@ -384,17 +385,9 @@ export function PurchaseRequestDetailModal({
 
 function formatRequestLabel(request: PurchaseRequestWithItems): string {
   if (request.shiftStartedAt) {
-    return `Shift ${request.shiftStartedAt.toLocaleDateString("id-ID", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    })}`;
+    return `Shift ${formatIndonesianDate(request.shiftStartedAt)}`;
   }
-  return `Permintaan ${request.createdAt.toLocaleDateString("id-ID", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  })}`;
+  return `Permintaan ${formatIndonesianDate(request.createdAt)}`;
 }
 
 function ingredientColumn(): ResponsiveColumn<PurchaseRequestItemWithLink> {

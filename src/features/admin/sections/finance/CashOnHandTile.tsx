@@ -50,7 +50,7 @@ export function CashOnHandTile() {
   if (error || !snap) {
     return (
       <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
-        Cash on hand tidak terbaca {error ? `· ${error}` : ""}
+        Kas siap setor tidak terbaca {error ? `· ${error}` : ""}
       </div>
     );
   }
@@ -69,7 +69,7 @@ export function CashOnHandTile() {
         <Wallet className="size-3.5" aria-hidden /> Kas Siap Setor
         {over ? (
           <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-800">
-            <AlertTriangle className="size-3" /> Over threshold
+            <AlertTriangle className="size-3" /> Lewat batas
           </span>
         ) : null}
       </div>
@@ -80,16 +80,16 @@ export function CashOnHandTile() {
         Penjualan tunai − pengeluaran laci − setoran, termasuk jurnal manual
       </p>
       <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-neutral-600">
-        <dt>Pending setoran</dt>
+        <dt>Setoran menunggu</dt>
         <dd className="text-right font-medium">
           {snap.pendingDepositCount}× ·{" "}
           {formatRupiah(snap.pendingDepositsAmount)}
         </dd>
-        <dt>Verified setoran</dt>
+        <dt>Sudah disetor</dt>
         <dd className="text-right">
           {formatRupiah(snap.verifiedDepositsAmount)}
         </dd>
-        <dt>Drawer shift aktif</dt>
+        <dt>Laci shift aktif</dt>
         <dd className="text-right">
           {formatRupiah(snap.openShiftDrawerCash)}
         </dd>
@@ -106,7 +106,7 @@ export function CashOnHandTile() {
             </dd>
           </>
         ) : null}
-        <dt>Threshold</dt>
+        <dt>Batas kas</dt>
         <dd className="text-right">{formatRupiah(snap.thresholdIdr)}</dd>
       </dl>
     </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -54,8 +55,8 @@ import { JournalEntryModal } from "./JournalEntryModal";
 
 const STATUS_LABEL: Record<JournalEntryStatus, string> = {
   draft: "Draft",
-  posted: "Posted",
-  reversed: "Reversed",
+  posted: "Tercatat",
+  reversed: "Dibatalkan",
 };
 
 const STATUS_VARIANT: Record<
@@ -77,31 +78,31 @@ const SOURCE_TYPE_OPTIONS = [
   { value: "asset_revaluation", label: "Revaluasi Aset" },
   { value: "asset_impairment", label: "Penurunan Nilai Aset" },
   { value: "opening_balance", label: "Jurnal Pembukaan" },
-  { value: "pos_sale", label: "POS Sale" },
+  { value: "pos_sale", label: "Penjualan POS" },
   /* Sesi AE-193 — ringkasan penjualan harian. */
-  { value: "pos_daily_sales", label: "POS Sale (harian)" },
-  { value: "pos_daily_compliment", label: "POS Compliment (harian)" },
-  { value: "pos_refund", label: "POS Refund" },
-  { value: "pos_compliment", label: "POS Compliment" },
-  { value: "purchase_create", label: "Purchase Create" },
-  { value: "purchase_pay", label: "Purchase Pay (TOP)" },
-  { value: "purchase_cancel", label: "Purchase Cancel" },
-  { value: "payroll_paid", label: "Payroll Paid" },
-  { value: "expense_create", label: "Expense" },
-  { value: "income_create", label: "Income" },
-  { value: "cash_deposit_verified", label: "Cash Deposit Verified" },
-  { value: "aggregator_settlement", label: "Aggregator Settlement" },
-  { value: "shift_variance", label: "Shift Variance" },
-  { value: "opname_adjustment", label: "Opname Adjustment" },
-  { value: "period_close", label: "Period Close" },
-  { value: "period_reopen", label: "Period Reopen" },
+  { value: "pos_daily_sales", label: "Penjualan POS (harian)" },
+  { value: "pos_daily_compliment", label: "Compliment POS (harian)" },
+  { value: "pos_refund", label: "Refund POS" },
+  { value: "pos_compliment", label: "Compliment POS" },
+  { value: "purchase_create", label: "Pembelian Bahan" },
+  { value: "purchase_pay", label: "Bayar Hutang Supplier" },
+  { value: "purchase_cancel", label: "Batal Pembelian" },
+  { value: "payroll_paid", label: "Gaji Karyawan" },
+  { value: "expense_create", label: "Pengeluaran" },
+  { value: "income_create", label: "Pemasukan Lain" },
+  { value: "cash_deposit_verified", label: "Setoran Tunai" },
+  { value: "aggregator_settlement", label: "Pencairan QRIS / Online" },
+  { value: "shift_variance", label: "Selisih Kas Shift" },
+  { value: "opname_adjustment", label: "Penyesuaian Opname" },
+  { value: "period_close", label: "Tutup Periode" },
+  { value: "period_reopen", label: "Buka Lagi Periode" },
 ];
 
 const STATUS_FILTER_OPTIONS: Array<{ value: "all" | JournalEntryStatus; label: string }> = [
   { value: "all", label: "Semua" },
-  { value: "posted", label: "Posted" },
+  { value: "posted", label: "Tercatat" },
   { value: "draft", label: "Draft" },
-  { value: "reversed", label: "Reversed" },
+  { value: "reversed", label: "Dibatalkan" },
 ];
 
 export function JournalView({ viewerRole }: { viewerRole: Role }) {
@@ -985,7 +986,7 @@ function RowList({
                         {adjustingMeta.adjustsEntryNumber}
                       </span>
                       {adjustingMeta.adjustsEntryDate
-                        ? ` (${adjustingMeta.adjustsEntryDate})`
+                        ? ` (${formatIndonesianDate(adjustingMeta.adjustsEntryDate)})`
                         : ""}
                       {" — jurnal itu TETAP berlaku, ini hanya selisihnya."}
                     </>
