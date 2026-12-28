@@ -344,8 +344,9 @@ export function IngredientsList() {
        *    bukan menggencet judul seperti dulu. */}
       <header className="space-y-2">
         <p className="max-w-[70ch] text-xs text-neutral-500">
-          Stok berkurang otomatis dari penjualan. Ubah manual lewat Terima,
-          Adjust, atau Waste. Bahan olahan (resep setengah jadi) diatur di Menu
+          Stok bertambah dari pembelian dan dibetulkan lewat Stok Opname;
+          penjualan tidak menguranginya. Ubah manual lewat Terima, Adjust, atau
+          Waste. Bahan olahan (resep setengah jadi) diatur di Menu
           → Preparations.
         </p>
         <div className="flex flex-wrap items-center justify-between gap-2">

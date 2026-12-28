@@ -1784,6 +1784,7 @@ export function PosShell() {
             <IdlePanel
               drafts={drafts}
               shiftActive={shift !== null}
+              shiftLoading={shiftLoading}
               onNewOrder={() => setNewOrderOpen(true)}
               onSelectDraft={openDraft}
               userName={session.user.name}
@@ -1825,6 +1826,7 @@ export function PosShell() {
             <IdlePanel
               drafts={drafts}
               shiftActive={shift !== null}
+              shiftLoading={shiftLoading}
               onNewOrder={() => setNewOrderOpen(true)}
               onSelectDraft={openDraft}
               userName={session.user.name}
@@ -2295,6 +2297,7 @@ function CashierMiddle({
 interface IdlePanelProps {
   drafts: ReturnType<typeof useCartStore.getState>["drafts"][string][];
   shiftActive: boolean;
+  shiftLoading: boolean;
   onNewOrder: () => void;
   onSelectDraft: (draftId: string) => void;
   userName: string;
@@ -2304,6 +2307,7 @@ interface IdlePanelProps {
 function IdlePanel({
   drafts,
   shiftActive,
+  shiftLoading,
   onNewOrder,
   onSelectDraft,
   userName,
@@ -2328,7 +2332,9 @@ function IdlePanel({
         </Button>
         {!shiftActive ? (
           <p className="text-center text-xs text-neutral-500">
-            Buka shift di tab &ldquo;Shift&rdquo; sebelum mulai transaksi.
+            {shiftLoading
+              ? "Memeriksa shift…"
+              : "Buka shift di tab “Shift” sebelum mulai transaksi."}
           </p>
         ) : null}
         {drafts.length > 0 ? (
