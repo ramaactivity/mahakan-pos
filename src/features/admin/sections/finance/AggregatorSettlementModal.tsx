@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
@@ -735,8 +736,8 @@ export function AggregatorSettlementModal({ open, onClose, onSaved }: Props) {
                           <tr key={i} className="hover:bg-neutral-50">
                             <td className="px-3 py-1.5 text-neutral-900">
                               {a.periodFrom === a.periodTo
-                                ? a.periodFrom
-                                : `${a.periodFrom} → ${a.periodTo}`}
+                                ? formatIndonesianDate(a.periodFrom)
+                                : `${formatIndonesianDate(a.periodFrom)} → ${formatIndonesianDate(a.periodTo)}`}
                             </td>
                             <td className="px-3 py-1.5 text-right font-mono">
                               {formatRupiah(a.grossAmount)}

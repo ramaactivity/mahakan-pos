@@ -127,7 +127,7 @@ export function AggregatorSettlementDetailModal({
       title="Detail Settlement"
       description={
         data
-          ? `${CHANNEL_LABEL[data.channel] ?? data.channel} · ${data.periodFrom}${data.periodFrom !== data.periodTo ? ` → ${data.periodTo}` : ""}`
+          ? `${CHANNEL_LABEL[data.channel] ?? data.channel} · ${formatIndonesianDate(data.periodFrom)}${data.periodFrom !== data.periodTo ? ` → ${formatIndonesianDate(data.periodTo)}` : ""}`
           : undefined
       }
       size="3xl"

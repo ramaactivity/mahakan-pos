@@ -86,7 +86,7 @@ function formatRupiahShort(n: number): string {
 }
 import { AggregatorSettlementDetailModal } from "./aggregator-online/AggregatorSettlementDetailModal";
 import { AggregatorImportWizardModal } from "./aggregator-online/AggregatorImportWizardModal";
-import { addDaysJakarta, jakartaDateOf, todayJakarta } from "@/lib/tz";
+import { addDaysJakarta, todayJakarta } from "@/lib/tz";
 
 /**
  * Sesi AE-77 — Laporan Online Order (GoFood / GrabFood / ShopeeFood / QRIS / EDC).
@@ -592,6 +592,7 @@ export function AggregatorOnlineSection() {
                   <CartesianGrid strokeDasharray="3 3" stroke="#E5E3DB" />
                   <XAxis
                     dataKey="date"
+                    tickFormatter={formatIndonesianDate}
                     tick={{ fontSize: 11, fill: "#514E45" }}
                   />
                   <YAxis
@@ -602,6 +603,7 @@ export function AggregatorOnlineSection() {
                     formatter={(v) =>
                       typeof v === "number" ? formatRupiah(v) : String(v)
                     }
+                    labelFormatter={(d) => formatIndonesianDate(String(d))}
                     labelStyle={{ color: "#514E45" }}
                     contentStyle={{
                       fontSize: 12,
@@ -684,13 +686,13 @@ export function AggregatorOnlineSection() {
                         <td className="px-3 py-2">
                           <div className="text-xs text-neutral-700">
                             {r.periodFrom === r.periodTo
-                              ? r.periodFrom
-                              : `${r.periodFrom} → ${r.periodTo}`}
+                              ? formatIndonesianDate(r.periodFrom)
+                              : `${formatIndonesianDate(r.periodFrom)} → ${formatIndonesianDate(r.periodTo)}`}
                           </div>
                           {r.bankCreditedAt ? (
                             <div className="text-[10px] text-neutral-500">
-                              Bank credited{" "}
-                              {jakartaDateOf(new Date(r.bankCreditedAt))}
+                              Cair ke bank{" "}
+                              {formatIndonesianDate(r.bankCreditedAt)}
                             </div>
                           ) : null}
                         </td>

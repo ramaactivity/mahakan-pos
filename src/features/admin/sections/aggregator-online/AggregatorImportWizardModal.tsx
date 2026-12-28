@@ -856,8 +856,8 @@ function Step3({
                 <tr key={i}>
                   <td className="px-2 py-1">
                     {g.periodFrom === g.periodTo
-                      ? g.periodFrom
-                      : `${g.periodFrom} → ${g.periodTo}`}
+                      ? formatIndonesianDate(g.periodFrom)
+                      : `${formatIndonesianDate(g.periodFrom)} → ${formatIndonesianDate(g.periodTo)}`}
                   </td>
                   <td className="px-2 py-1 text-right">{g.items.length}</td>
                   <td className="px-2 py-1 text-right font-mono">

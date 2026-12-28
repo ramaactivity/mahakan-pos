@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate } from "@/lib/date";
 import { useEffect, useMemo, useState } from "react";
 import {
   CartesianGrid,
@@ -288,7 +289,7 @@ function RangeContent({ report }: { report: SalesRangeReport }) {
                   <XAxis
                     dataKey="date"
                     tick={{ fontSize: 11, fill: "#514E45" }}
-                    tickFormatter={(d: string) => d.slice(5).replace("-", "/")}
+                    tickFormatter={(d: string) => formatIndonesianDate(d).slice(0, 5)}
                   />
                   <YAxis
                     tick={{ fontSize: 11, fill: "#514E45" }}
