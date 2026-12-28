@@ -1,5 +1,6 @@
 "use client";
 
+import { formatIndonesianDate, toJakartaDateOnly } from "@/lib/date";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -85,6 +86,8 @@ export function DashboardHome({ user, onNavigate }: DashboardHomeProps) {
   const [month, setMonth] = useState(currentMonth);
   const isCurrentMonth = month === currentMonth;
   const mtdRange = useMemo(() => monthRange(month), [month]);
+  const today = toJakartaDateOnly(new Date());
+  const balanceDate = mtdRange.toDate > today ? today : mtdRange.toDate;
 
   // 6 independent queries — each cached separately by TanStack Query.
   // Failures don't deadlock the dashboard (mimics old Promise.allSettled
@@ -158,9 +161,9 @@ export function DashboardHome({ user, onNavigate }: DashboardHomeProps) {
   });
 
   const balanceSheetQuery = useQuery({
-    queryKey: ["admin", "dashboard", "balance-sheet-mtd", mtdRange.toDate],
+    queryKey: ["admin", "dashboard", "balance-sheet-mtd", balanceDate],
     queryFn: async () => {
-      const res = await fetchBalanceSheet(mtdRange.toDate);
+      const res = await fetchBalanceSheet(balanceDate);
       if (!res.ok) throw new Error(res.error.message);
       return res.data;
     },
@@ -417,6 +420,7 @@ export function DashboardHome({ user, onNavigate }: DashboardHomeProps) {
         accountingMtd.expenses.subtotal > 0) ? (
         <AccountingMtdCard
           report={accountingMtd}
+          isCurrentMonth={isCurrentMonth}
           onTap={onNavigate ? () => onNavigate("accounting") : undefined}
         />
       ) : null}
@@ -616,12 +620,18 @@ export function DashboardHome({ user, onNavigate }: DashboardHomeProps) {
 
 function AccountingMtdCard({
   report,
+  isCurrentMonth,
   onTap,
 }: {
   report: IncomeStatementReport;
+  isCurrentMonth: boolean;
   onTap?: () => void;
 }) {
   const isProfit = report.netIncome >= 0;
+  /* HPP is periodic: it only posts when Tutup Periode is pressed, so until
+   * then this "profit" is revenue minus a few expenses. */
+  const cogsMissing = report.netRevenue > 0 && report.cogs.subtotal === 0;
+  const provisional = isCurrentMonth || cogsMissing;
   return (
     <Card
       variant={onTap ? "interactive" : "default"}
@@ -636,8 +646,7 @@ function AccountingMtdCard({
               — {report.periodLabel}
             </CardTitle>
             <CardDescription>
-              Ringkasan ledger periode berjalan (auto-update kalau auto-journal
-              flag ON)
+              Dari transaksi yang sudah tercatat di pembukuan
             </CardDescription>
           </div>
           {onTap ? (
@@ -657,7 +666,11 @@ function AccountingMtdCard({
           />
           <MtdMetric
             label="HPP"
-            value={`(${formatRupiah(report.cogs.subtotal)})`}
+            value={
+              cogsMissing
+                ? "Belum masuk"
+                : `(${formatRupiah(report.cogs.subtotal)})`
+            }
             tone="negative"
           />
           <MtdMetric
@@ -666,19 +679,36 @@ function AccountingMtdCard({
             tone="negative"
           />
           <MtdMetric
-            label="Laba / Rugi Bersih"
+            label={provisional ? "Laba / Rugi Sementara" : "Laba / Rugi Bersih"}
             value={
               isProfit
                 ? formatRupiah(report.netIncome)
                 : `(${formatRupiah(Math.abs(report.netIncome))})`
             }
-            tone={isProfit ? "emphasis-positive" : "emphasis-negative"}
+            tone={
+              !isProfit
+                ? "emphasis-negative"
+                : provisional
+                  ? "positive"
+                  : "emphasis-positive"
+            }
           />
         </div>
+        {provisional ? (
+          <p className="mt-3 flex items-start gap-1.5 text-xs text-neutral-700">
+            <AlertTriangle
+              className="mt-0.5 size-3 shrink-0 text-warning-500"
+              aria-hidden
+            />
+            {cogsMissing
+              ? "Belum final: HPP baru tercatat setelah Tutup Periode, dan nota yang belum diinput belum terhitung. Laba sebenarnya bisa jauh lebih kecil."
+              : "Belum final: bulan masih berjalan, dan nota yang belum diinput belum terhitung."}
+          </p>
+        ) : null}
         {!isProfit ? (
           <div className="mt-3 flex items-center gap-1.5 text-xs text-warning-500">
             <AlertTriangle className="size-3" />
-            Periode berjalan rugi bersih — review ledger di tab Akuntansi
+            Rugi pada periode ini. Cek rinciannya di menu Akuntansi.
           </div>
         ) : null}
       </CardContent>
@@ -704,11 +734,10 @@ function BalanceSheetMtdCard({
           <div>
             <CardTitle className="flex items-center gap-2 text-base">
               <Scale className="size-4 text-mahakan-green-700" /> Neraca —{" "}
-              {report.asOfDate}
+              {formatIndonesianDate(report.asOfDate)}
             </CardTitle>
             <CardDescription>
-              Saldo kumulatif semua akun per tanggal hari ini (Aset =
-              Liabilitas + Ekuitas)
+              Saldo semua akun sampai tanggal ini
             </CardDescription>
           </div>
           {onTap ? (
@@ -740,12 +769,12 @@ function BalanceSheetMtdCard({
         {report.balanced ? (
           <div className="mt-3 flex items-center gap-1.5 text-xs text-success-500">
             <CheckCircle2 className="size-3" />
-            Balanced — Aset = Liabilitas + Ekuitas
+            Seimbang: Aset = Liabilitas + Ekuitas
           </div>
         ) : (
           <div className="mt-3 flex items-center gap-1.5 text-xs text-danger-500">
             <AlertTriangle className="size-3" />
-            Tidak balance — selisih{" "}
+            Tidak seimbang, selisih{" "}
             {formatRupiah(
               report.totalAssets -
                 (report.totalLiabilities + report.totalEquity),
