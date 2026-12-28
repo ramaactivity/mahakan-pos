@@ -77,6 +77,37 @@ export function suggestedOpnamePeriodKey(now: Date): string {
   return `${prevYear}-${String(prevMonth).padStart(2, "0")}`;
 }
 
+/**
+ * Bulan yang harus ditampilkan pengingat opname, dari daftar bulan yang
+ * opname-nya sudah selesai. Bulan lalu didahulukan: opname November yang baru
+ * difinalisasi 28 Desember menutup NOVEMBER, bukan Desember. Bulan berjalan
+ * baru ditagih menjelang akhir bulan karena stok akhir belum bisa dihitung.
+ */
+export function pickCadenceMonth(
+  now: Date,
+  completedKeys: ReadonlySet<string>,
+): { key: string; done: boolean } {
+  const current = jakartaMonthKey(now);
+  const [y, m] = current.split("-").map(Number);
+  const prev =
+    m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+  if (completedKeys.has(current)) return { key: current, done: true };
+  if (!completedKeys.has(prev)) return { key: prev, done: false };
+  const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const day = Number(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: JAKARTA_TZ,
+      day: "2-digit",
+    }).format(now),
+  );
+  return daysInMonth - day < OPNAME_DUE_LAST_DAYS
+    ? { key: current, done: false }
+    : { key: prev, done: true };
+}
+
+/** Berapa hari terakhir bulan berjalan opname mulai ditagih. */
+const OPNAME_DUE_LAST_DAYS = 3;
+
 /** Hari pertama bulan yang masih dianggap "menutup bulan sebelumnya". */
 export const OPNAME_PREV_MONTH_GRACE_DAYS = 5;
 

@@ -44,23 +44,25 @@ export function OpnameMonthlyBanner({ onTap }: OpnameMonthlyBannerProps) {
   let Icon = CalendarPlus;
   let cta: string;
 
+  const activeLabel = cadence.activePeriodLabel ?? cadence.currentMonthLabel;
+
   if (cadence.activeStatus === "in_progress") {
     tone = "info";
     Icon = ClipboardList;
-    title = `Opname ${cadence.currentMonthLabel} sedang berjalan`;
-    subtitle = "Lanjutkan input qty bahan untuk submit untuk review.";
+    title = `Opname ${activeLabel} sedang berjalan`;
+    subtitle = "Lanjutkan isi jumlah bahan, lalu kirim untuk diperiksa.";
     cta = "Lanjutkan →";
   } else if (cadence.activeStatus === "pending_review") {
     tone = "warn";
     Icon = AlertCircle;
-    title = `Opname ${cadence.currentMonthLabel} menunggu review`;
+    title = `Opname ${activeLabel} menunggu review`;
     subtitle =
-      "Manager perlu finalize untuk commit selisih ke stok. Buka tab Inventory → Opname.";
+      "Manajer perlu menyetujui supaya selisihnya masuk ke stok.";
     cta = "Buka review →";
   } else if (cadence.hasCompletedThisMonth) {
     tone = "ok";
     Icon = CheckCircle2;
-    title = `Opname ${cadence.currentMonthLabel} sudah selesai ✓`;
+    title = `Opname ${cadence.currentMonthLabel} sudah selesai`;
     subtitle = cadence.lastCompletedAt
       ? `Selesai ${new Date(cadence.lastCompletedAt).toLocaleDateString("id-ID", {
           dateStyle: "medium",
@@ -72,7 +74,7 @@ export function OpnameMonthlyBanner({ onTap }: OpnameMonthlyBannerProps) {
     Icon = AlertCircle;
     title = `Opname ${cadence.currentMonthLabel} belum dilakukan`;
     subtitle =
-      "Stock opname wajib dilakukan tiap awal/akhir bulan. Mulai sekarang, bisa di-pause kapan aja.";
+      "Hitung stok akhir bulan supaya HPP bulan itu bisa ditutup. Bisa dijeda kapan saja.";
     cta = "Mulai opname →";
   }
 

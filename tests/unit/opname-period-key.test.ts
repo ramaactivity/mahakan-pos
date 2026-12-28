@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   monthKeyToLabel,
+  pickCadenceMonth,
   suggestedOpnamePeriodKey,
 } from "@/features/stock-opname/cadence";
 
@@ -43,5 +44,34 @@ describe("monthKeyToLabel", () => {
   });
   it("mengembalikan apa adanya kalau bukan kunci bulan", () => {
     expect(monthKeyToLabel("bukan-bulan")).toBe("bukan-bulan");
+  });
+});
+
+describe("pickCadenceMonth", () => {
+  const wib = (iso: string) => new Date(`${iso}+07:00`);
+  const until = (...keys: string[]) => new Set(keys);
+
+  it("opname November yang selesai 28 Des tidak dianggap opname Desember", () => {
+    expect(
+      pickCadenceMonth(wib("2026-12-28T17:00:00"), until("2026-11")),
+    ).toEqual({ key: "2026-11", done: true });
+  });
+
+  it("menagih bulan lalu selama belum selesai", () => {
+    expect(
+      pickCadenceMonth(wib("2027-01-10T09:00:00"), until("2026-11")),
+    ).toEqual({ key: "2026-12", done: false });
+  });
+
+  it("menagih bulan berjalan di 3 hari terakhir, lalu diam setelah selesai", () => {
+    const now = wib("2026-12-29T09:00:00");
+    expect(pickCadenceMonth(now, until("2026-11"))).toEqual({
+      key: "2026-12",
+      done: false,
+    });
+    expect(pickCadenceMonth(now, until("2026-11", "2026-12"))).toEqual({
+      key: "2026-12",
+      done: true,
+    });
   });
 });

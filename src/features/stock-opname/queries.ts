@@ -7,7 +7,11 @@ import {
   stockOpnameSessions,
   users,
 } from "@/db/schema";
-import { jakartaMonthKey, jakartaMonthLabel } from "./cadence";
+import {
+  monthKeyToLabel,
+  pickCadenceMonth,
+  suggestedOpnamePeriodKey,
+} from "./cadence";
 import { computeStockValue } from "./stock-value";
 import {
   cutoffStartInstant,
@@ -232,14 +236,11 @@ export async function fetchMonthlyCadenceStatus(
   outletId: string,
   now: Date,
 ): Promise<MonthlyCadenceStatus> {
-  const monthKey = jakartaMonthKey(now);
-  const monthLabel = jakartaMonthLabel(now);
-  const monthStart = monthStartUtc(monthKey);
-
   const [active] = await db
     .select({
       id: stockOpnameSessions.id,
       status: stockOpnameSessions.status,
+      periodLabel: stockOpnameSessions.periodLabel,
     })
     .from(stockOpnameSessions)
     .where(
@@ -253,21 +254,11 @@ export async function fetchMonthlyCadenceStatus(
     )
     .limit(1);
 
-  const [completedThisMonthRow] = await db
-    .select({ id: stockOpnameSessions.id })
-    .from(stockOpnameSessions)
-    .where(
-      and(
-        eq(stockOpnameSessions.outletId, outletId),
-        eq(stockOpnameSessions.status, "completed"),
-        gte(stockOpnameSessions.finalizedAt, monthStart),
-      ),
-    )
-    .limit(1);
-
-  const [lastCompleted] = await db
+  const completed = await db
     .select({
+      startedAt: stockOpnameSessions.startedAt,
       finalizedAt: stockOpnameSessions.finalizedAt,
+      periodMonth: stockOpnameSessions.periodMonth,
       periodLabel: stockOpnameSessions.periodLabel,
     })
     .from(stockOpnameSessions)
@@ -278,26 +269,29 @@ export async function fetchMonthlyCadenceStatus(
       ),
     )
     .orderBy(desc(stockOpnameSessions.finalizedAt))
-    .limit(1);
+    .limit(12);
+
+  // Sessions before AE-230 have no period_month: derive it from the count date.
+  const target = pickCadenceMonth(
+    now,
+    new Set(
+      completed.map(
+        (s) => s.periodMonth ?? suggestedOpnamePeriodKey(s.startedAt),
+      ),
+    ),
+  );
+  const lastCompleted = completed[0];
 
   return {
-    currentMonthKey: monthKey,
-    currentMonthLabel: monthLabel,
+    currentMonthKey: target.key,
+    currentMonthLabel: monthKeyToLabel(target.key),
     activeSessionId: active?.id ?? null,
     activeStatus: active?.status ?? null,
-    hasCompletedThisMonth: Boolean(completedThisMonthRow),
+    activePeriodLabel: active?.periodLabel ?? null,
+    hasCompletedThisMonth: target.done,
     lastCompletedAt: lastCompleted?.finalizedAt ?? null,
     lastCompletedPeriodLabel: lastCompleted?.periodLabel ?? null,
   };
-}
-
-/** YYYY-MM key → first instant of that month in Asia/Jakarta, returned
- * as a Date (UTC absolute). Cheap impl: WIB is UTC+7 with no DST. */
-function monthStartUtc(monthKey: string): Date {
-  const [y, m] = monthKey.split("-").map((s) => parseInt(s, 10));
-  // 00:00 WIB = 17:00 UTC of the previous day
-  const utc = Date.UTC(y, m - 1, 1, -7, 0, 0);
-  return new Date(utc);
 }
 
 export async function fetchActiveIngredientsForSnapshot(

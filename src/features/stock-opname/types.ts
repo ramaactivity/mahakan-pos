@@ -156,14 +156,16 @@ export interface OpnameDiffStats {
 
 /** Snapshot of monthly cadence — used by Home banner. */
 export interface MonthlyCadenceStatus {
-  /** ISO YYYY-MM key for current month (Asia/Jakarta). */
+  /** YYYY-MM of the month the reminder is about (see pickCadenceMonth). */
   currentMonthKey: string;
   /** Human label like "April 2026". */
   currentMonthLabel: string;
   /** Active in-progress / pending session id, if any. */
   activeSessionId: string | null;
   activeStatus: OpnameStatus | null;
-  /** True when current month has at least one `completed` session. */
+  /** Month the running session closes, e.g. "November 2026". */
+  activePeriodLabel: string | null;
+  /** True when that month has a `completed` session. */
   hasCompletedThisMonth: boolean;
   /** When was the last completed opname for this outlet. */
   lastCompletedAt: Date | null;
