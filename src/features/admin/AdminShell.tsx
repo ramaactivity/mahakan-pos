@@ -314,14 +314,14 @@ export function AdminShell() {
 
   return (
     <div className="relative flex h-[calc(100vh-4rem)] overflow-hidden bg-neutral-50">
-      {/* Sesi AE-126 — Mobile hamburger toggle, fixed di top-left
-       * content area, hidden di tablet+ (md:hidden). Pakai background
-       * tegas + shadow supaya tetap visible di atas content apa pun. */}
+      {/* Sesi AE-126 — Mobile hamburger toggle, hidden di tablet+ (md:hidden).
+       * `absolute` di dalam shell, bukan `fixed` ke layar: banner notifikasi
+       * ada di atas shell, jadi tombolnya ikut turun dan tidak menutupinya. */}
       <button
         type="button"
         onClick={() => setSidebarOpen(true)}
         className={cn(
-          "fixed left-3 top-[4.5rem] z-30 inline-flex size-10 items-center justify-center rounded-full border border-neutral-300 bg-white shadow-md transition-opacity md:hidden",
+          "absolute left-3 top-2 z-30 inline-flex size-11 items-center justify-center rounded-full border border-neutral-300 bg-white shadow-md transition-opacity md:hidden",
           sidebarOpen ? "pointer-events-none opacity-0" : "opacity-100",
         )}
         aria-label="Buka menu"
@@ -365,7 +365,7 @@ export function AdminShell() {
         />
       </div>
       {/* Sesi AE-126 — main content. Padding-top adaptif: di mobile
-       * tambah pt-14 supaya hamburger button (top-[4.5rem]) tidak overlap
+       * tambah pt-14 supaya hamburger button (top-2, 44px) tidak overlap
        * judul section. Di tablet+ no extra padding (sidebar visible,
        * no hamburger). */}
       <main className="flex-1 overflow-y-auto pt-14 md:pt-0">
