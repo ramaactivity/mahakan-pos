@@ -77,7 +77,7 @@ export function CashOnHandTile() {
         {formatRupiah(snap.cashOnHand)}
       </div>
       <p className="mt-0.5 text-[10px] text-neutral-500">
-        Penjualan tunai − pengeluaran − setoran (closed shifts)
+        Penjualan tunai − pengeluaran laci − setoran, termasuk jurnal manual
       </p>
       <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-neutral-600">
         <dt>Pending setoran</dt>

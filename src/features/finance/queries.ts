@@ -5,8 +5,11 @@ import { db } from "@/db";
 import {
   aggregatorSettlements,
   cashDeposits,
+  chartOfAccounts,
   expenses,
   incomes,
+  journalEntries,
+  journalLines,
   purchases,
   reconciliationNotes,
   shifts,
@@ -40,6 +43,7 @@ import {
 import {
   expenseAffectsDrawer,
 } from "@/features/cash/drawer-origin";
+import { CASH_BANK_CODE_SQL_REGEX } from "@/features/accounting/cash-book-pure";
 
 /**
  * Convert a Jakarta calendar date (YYYY-MM-DD) into a UTC `[from, toExclusive)`
@@ -295,12 +299,54 @@ function emptyTotals(): DailySettlementReport["totals"] {
 // ---------------------------------------------------------------------------
 
 /**
+ * Drawer cash moved to another cash/bank account through a MANUAL journal
+ * (e.g. "Setor Income Cash", Dr 1111 / Cr 1101), per WIB date. Since Aug 2026
+ * the accounting team records deposits this way, so `cash_deposits` alone
+ * leaves the money looking undeposited. Verified `cash_deposits` post with
+ * source_type `cash_deposit_verified`, so nothing is counted twice; reversed
+ * pairs are both `reversed`. Bank → drawer comes out negative on purpose.
+ */
+async function getManualDrawerDeposits(
+  outletId: string,
+  fromIso: string,
+  toIso: string,
+): Promise<Map<string, number>> {
+  const otherCashBank = sql`${chartOfAccounts.code} <> '1101' AND ${chartOfAccounts.code} ~ ${CASH_BANK_CODE_SQL_REGEX}`;
+  const rows = await db
+    .select({
+      date: journalEntries.entryDate,
+      total: sql<string>`COALESCE(SUM(CASE WHEN ${otherCashBank} THEN ${journalLines.debit} - ${journalLines.credit} ELSE 0 END), 0)`,
+    })
+    .from(journalEntries)
+    .innerJoin(journalLines, eq(journalLines.entryId, journalEntries.id))
+    .innerJoin(chartOfAccounts, eq(chartOfAccounts.id, journalLines.accountId))
+    .where(
+      and(
+        eq(journalEntries.outletId, outletId),
+        eq(journalEntries.status, "posted"),
+        eq(journalEntries.sourceType, "manual"),
+        gte(journalEntries.entryDate, fromIso),
+        lte(journalEntries.entryDate, toIso),
+      ),
+    )
+    .groupBy(journalEntries.id, journalEntries.entryDate)
+    .having(sql`BOOL_OR(${chartOfAccounts.code} = '1101')`);
+  const byDate = new Map<string, number>();
+  for (const r of rows) {
+    const date = String(r.date);
+    byDate.set(date, (byDate.get(date) ?? 0) + Number(r.total));
+  }
+  return byDate;
+}
+
+/**
  * Compute current cash-on-hand for an outlet, derived on-the-fly:
  *
  * cashOnHand =
  *   Σ(closed shifts since lastVerifiedDeposit.coversToDate+1)
  *     cashSales − cashExpenses(cash) − refundedCash
  *   − Σ(verified deposits in same window)
+ *   − Σ(deposits booked as manual journals in same window)
  *
  * Open shifts are excluded (cash still in active drawer, not handed over).
  * Pending deposits do NOT subtract from cash-on-hand (they're informational
@@ -451,7 +497,14 @@ export async function getCashOnHand(
         lte(cashDeposits.coversToDate, today),
       ),
     );
-  const verifiedDepositsAmount = Number(depAgg[0]?.verified ?? 0);
+  const manualDeposits = await getManualDrawerDeposits(
+    outletId,
+    unsettledFromDate ?? "1970-01-01",
+    today,
+  );
+  const verifiedDepositsAmount =
+    Number(depAgg[0]?.verified ?? 0) +
+    [...manualDeposits.values()].reduce((s, n) => s + n, 0);
   const pendingDepositsAmount = Number(depAgg[0]?.pending ?? 0);
   const pendingDepositCount = Number(depAgg[0]?.pendingCount ?? 0);
 
@@ -632,7 +685,15 @@ export async function getCashDepositDashboard(
         lte(cashDeposits.depositDate, todayIso),
       ),
     );
-  const totalDepositedThisMonth = Number(monthAgg?.total ?? 0);
+  const manualDeposits = await getManualDrawerDeposits(
+    outletId,
+    fromIso < monthStart ? fromIso : monthStart,
+    todayIso,
+  );
+  let totalDepositedThisMonth = Number(monthAgg?.total ?? 0);
+  for (const [date, amount] of manualDeposits) {
+    if (date >= monthStart) totalDepositedThisMonth += amount;
+  }
 
   // 30-day daily rollup. Pull aggregates per day, then iterate dates building
   // running balance from oldest verified-deposit-anchored carryover.
@@ -792,85 +853,24 @@ export async function getCashDepositDashboard(
     }
   }
 
-  // Anchor sisaAwal: cash on hand at (fromIso - 1).
-  // Sesi AE-62h — query historical net cash sebelum window untuk anchor
-  // sisaAwal yang akurat. Sebelumnya hardcoded 0 → kalau outlet baru
-  // deposit kemarin (sebelum 30 hari ago), historical accumulated cash
-  // hilang dari rollup → sisaAkhir under-state untuk hari awal window.
-  //
-  // Formula: sisaAwal = (all cash sales before fromIso)
-  //                   - (all cash expenses before fromIso)
-  //                   - (all verified deposits before fromIso)
-  // Cheap one-shot query (sum aggregate, no row-by-row walk).
-  let sisaAwal = 0;
-  {
-    const beforeFromIso = subtractDaysIso(fromIso, 1);
-    const beforeFromUtc = new Date(`${beforeFromIso}T23:59:59.999+07:00`);
-    const [salesBefore] = await db
-      .select({
-        total: sql<string>`COALESCE(SUM(${transactions.total}), 0)`,
-      })
-      .from(transactions)
-      .innerJoin(shifts, eq(shifts.id, transactions.shiftId))
-      .where(
-        and(
-          eq(transactions.outletId, outletId),
-          eq(transactions.paymentMethod, "cash"),
-          eq(transactions.status, "paid"),
-          eq(shifts.status, "closed"),
-          lte(shifts.closedAt, beforeFromUtc),
-        ),
-      );
-    const [refundsBefore] = await db
-      .select({
-        total: sql<string>`COALESCE(SUM(${transactions.total}), 0)`,
-      })
-      .from(transactions)
-      .innerJoin(shifts, eq(shifts.id, transactions.shiftId))
-      .where(
-        and(
-          eq(transactions.outletId, outletId),
-          eq(transactions.paymentMethod, "cash"),
-          eq(transactions.status, "refunded"),
-          eq(shifts.status, "closed"),
-          lte(shifts.closedAt, beforeFromUtc),
-        ),
-      );
-    const [expensesBefore] = await db
-      .select({
-        total: sql<string>`COALESCE(SUM(${expenses.amount}), 0)`,
-      })
-      .from(expenses)
-      .where(
-        and(
-          eq(expenses.outletId, outletId),
-          eq(expenses.paymentMethod, "cash"),
-          /* Sesi AE-227 — saldo awal ikut aturan yang sama; kalau tidak,
-           * sisa awal dan mutasi hariannya dihitung dengan dua aturan
-           * berbeda dan grafiknya tidak akan pernah menutup. */
-          expenseAffectsDrawer(),
-          isNull(expenses.deletedAt),
-          lte(expenses.expenseDate, beforeFromIso),
-        ),
-      );
-    const [depositsBefore] = await db
-      .select({
-        total: sql<string>`COALESCE(SUM(${cashDeposits.amount}), 0)`,
-      })
-      .from(cashDeposits)
-      .where(
-        and(
-          eq(cashDeposits.outletId, outletId),
-          eq(cashDeposits.status, "verified"),
-          lte(cashDeposits.depositDate, beforeFromIso),
-        ),
-      );
-    sisaAwal =
-      Number(salesBefore?.total ?? 0) -
-      Number(refundsBefore?.total ?? 0) -
-      Number(expensesBefore?.total ?? 0) -
-      Number(depositsBefore?.total ?? 0);
+  for (const [date, amount] of manualDeposits) {
+    if (date < fromIso) continue;
+    dateDepositsVerified.set(
+      date,
+      (dateDepositsVerified.get(date) ?? 0) + amount,
+    );
   }
+
+  // Anchor: walk back from the card's number, so the last row of the table
+  // always equals "Kas Siap Setor". It used to re-sum all history with its own
+  // rules and drifted away from the card.
+  const sum = (m: Map<string, number>) =>
+    [...m.values()].reduce((a, n) => a + n, 0);
+  let sisaAwal =
+    onHand.cashOnHand -
+    sum(dateCashSales) +
+    sum(dateExpenses) +
+    sum(dateDepositsVerified);
 
   const last30DaysFlow: CashDailyRollup[] = [];
   for (let i = 29; i >= 0; i--) {

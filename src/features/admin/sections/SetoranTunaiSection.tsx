@@ -207,13 +207,13 @@ function AntiFraudBanners({
         <div className="flex-1 space-y-0.5">
           <p className="text-sm font-bold">Kas tersedia minus</p>
           <p className="text-xs">
-            Sistem mendeteksi cashOnHand{" "}
+            Kas siap setor tercatat{" "}
             <strong className="font-mono">
               {formatRupiah(dashboard.cashOnHand)}
             </strong>{" "}
-            (negatif). Kemungkinan ada deposit yang seharusnya rejected
-            atau cash leak ga ke-record. Cek pending list + audit log
-            sebelum verify setoran baru.
+            . Kemungkinan ada setoran yang tercatat dua kali atau uang masuk
+            yang belum dicatat. Cek daftar setoran dan Buku Kas sebelum
+            memverifikasi setoran baru.
           </p>
         </div>
       </div>,
@@ -285,7 +285,7 @@ function CashOnHandCards({
         sub={
           overThreshold
             ? `⚠ Lewat threshold ${formatRupiah(dashboard.thresholdIdr)}`
-            : "Penjualan tunai − pengeluaran − setoran (closed shifts)"
+            : "Penjualan tunai − pengeluaran laci − setoran, termasuk setoran lewat jurnal manual"
         }
         accent={overThreshold ? "warning" : "default"}
       />
@@ -417,7 +417,7 @@ function DailyRollupTable({
           </strong>
         </span>
         <span className="text-neutral-700">
-          Setoran verified{" "}
+          Setoran{" "}
           <strong className="font-mono">
             {formatRupiah(monthSummary.totalDeposits)}
           </strong>
