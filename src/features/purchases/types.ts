@@ -60,6 +60,8 @@ export interface UpdatePurchaseOrderInput {
   invoiceNo?: string | null;
   notes?: string | null;
   receiptImageUrls?: string[] | null;
+  /** Alasan revisi — wajib kalau hutangnya sudah lunas. */
+  reason?: string;
   items: UpdatePurchaseItemInput[];
 }
 
@@ -73,6 +75,8 @@ export interface UpdatePurchaseOrderResult {
   expensesTouched: number;
   /** Apakah PO sudah pernah di-GR (mode edit harga saja). */
   priceOnly: boolean;
+  /** Nominal pelunasan setelah revisi; null kalau hutangnya belum lunas. */
+  settledAmount: number | null;
 }
 
 export interface CancelPurchaseInput {

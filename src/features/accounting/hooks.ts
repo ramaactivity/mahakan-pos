@@ -1418,6 +1418,55 @@ export async function postJournalForPurchasePay(args: {
   });
 }
 
+/**
+ * Nota hutang yang sudah lunas direvisi: jurnal pelunasan dibalik lalu
+ * diposting ulang dengan nominal baru. Akun dan tanggalnya diambil pemanggil
+ * dari jurnal lama, karena bank asalnya (BCA/BRI/…) tidak tersimpan di tempat
+ * lain. Aman diulang: pair-void tidak berbuat apa-apa kalau sudah dibalik.
+ */
+export async function resyncJournalForPurchasePay(args: {
+  outletId: string;
+  purchaseId: string;
+  purchaseLabel: string;
+  total: number;
+  entryDate: string;
+  debitAccountId: string;
+  creditAccountId: string;
+  reason: string;
+  actorId: string;
+}): Promise<void> {
+  if (!(await isAutoJournalEnabled(args.outletId))) return;
+
+  await pairVoidJournalForSource({
+    outletId: args.outletId,
+    sourceType: "purchase_pay",
+    voidSourceType: "purchase_pay_reversal",
+    sourceId: args.purchaseId,
+    actorId: args.actorId,
+    reason: `Revisi nota hutang — ${args.reason}`,
+  });
+  await recordJournal({
+    outletId: args.outletId,
+    entryDate: args.entryDate,
+    description: `Pelunasan hutang dagang — ${args.purchaseLabel}`,
+    sourceType: "purchase_pay",
+    sourceId: args.purchaseId,
+    lines: [
+      {
+        accountId: args.debitAccountId,
+        debit: args.total,
+        description: `Pelunasan hutang dagang — ${args.purchaseLabel}`,
+      },
+      {
+        accountId: args.creditAccountId,
+        credit: args.total,
+        description: `Uang keluar untuk bayar hutang — ${args.purchaseLabel}`,
+      },
+    ],
+    actorId: args.actorId,
+  });
+}
+
 export async function postJournalForPurchaseCancel(args: {
   outletId: string;
   purchaseId: string;

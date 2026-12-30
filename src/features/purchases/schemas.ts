@@ -165,6 +165,8 @@ export const updatePurchaseOrderSchema = z
       .max(5, "Maksimal 5 foto nota per pembelian")
       .nullable()
       .optional(),
+    /** Alasan revisi. Server mewajibkannya untuk hutang yang sudah lunas. */
+    reason: z.string().trim().max(REASON_MAX).optional(),
     items: z
       .array(updatePurchaseItemSchema)
       .min(1, "Minimal 1 item pembelian")

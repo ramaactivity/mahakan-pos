@@ -182,6 +182,11 @@ export function PurchaseOrderEditModal({
   const [blockedReason, setBlockedReason] = useState<string | null>(null);
   const [priceOnly, setPriceOnly] = useState(false);
   const [goodsReceiptCount, setGoodsReceiptCount] = useState(0);
+  /* Hutang yang sudah lunas: kas & jurnal pelunasannya ikut nilai nota. */
+  const [settled, setSettled] = useState(false);
+  const [cogsClosedYm, setCogsClosedYm] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const [reasonError, setReasonError] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const [ingredientList, setIngredientList] = useState<Ingredient[]>([]);
@@ -209,6 +214,9 @@ export function PurchaseOrderEditModal({
     setLoading(true);
     setBlockedReason(null);
     setSubmitting(false);
+    setSettled(false);
+    setReason("");
+    setReasonError(false);
     /* eslint-enable react-hooks/set-state-in-effect */
     void (async () => {
       const [ctxRes, ingRes, supRes] = await Promise.all([
@@ -227,6 +235,8 @@ export function PurchaseOrderEditModal({
       const { detail, priceOnly: po, blockedReason: reason } = ctxRes.data;
       setPriceOnly(po);
       setGoodsReceiptCount(ctxRes.data.goodsReceiptCount);
+      setSettled(ctxRes.data.settled);
+      setCogsClosedYm(ctxRes.data.cogsClosedYm);
       setBlockedReason(reason);
       setSupplierId(detail.supplierId);
       setPurchaseDate(detail.purchaseDate);
@@ -376,6 +386,13 @@ export function PurchaseOrderEditModal({
       return;
     }
 
+    if (settled && reason.trim().length < 5) {
+      /* Pesan di kolomnya, bukan toast di pojok layar (Proximity). */
+      setReasonError(true);
+      document.getElementById("alasan-revisi")?.focus();
+      return;
+    }
+
     setSubmitting(true);
     const res = await updatePurchaseOrder({
       id: purchaseId,
@@ -387,6 +404,7 @@ export function PurchaseOrderEditModal({
       notes: notes.trim() || null,
       receiptImageUrls:
         receipts.length > 0 ? receipts.map((r) => r.url) : null,
+      ...(settled ? { reason: reason.trim() } : {}),
       items,
     });
     setSubmitting(false);
@@ -395,6 +413,15 @@ export function PurchaseOrderEditModal({
       return;
     }
     const d = res.data;
+    if (d.settledAmount !== null) {
+      toast.success(
+        d.totalAmount === originalTotal
+          ? `Revisi tersimpan. Nominal bayar ${formatRupiah(d.settledAmount)}`
+          : `Revisi tersimpan. Nominal bayar ${formatRupiah(originalTotal)} → ${formatRupiah(d.settledAmount)}`,
+      );
+      onSaved();
+      return;
+    }
     const extras: string[] = [];
     if (d.receiptsResynced > 0)
       extras.push(`${d.receiptsResynced} penerimaan disesuaikan`);
@@ -415,8 +442,12 @@ export function PurchaseOrderEditModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Edit PO"
-      description="Ubah PO yang sudah tersimpan — termasuk mengisi harga yang tadinya Rp 0."
+      title={settled ? "Revisi Nota Hutang" : "Edit PO"}
+      description={
+        settled
+          ? "Betulkan isi nota yang sudah lunas: bahan, qty, harga, supplier, atau nomor nota."
+          : "Ubah PO yang sudah tersimpan — termasuk mengisi harga yang tadinya Rp 0."
+      }
       size="full"
       footer={
         <>
@@ -425,7 +456,7 @@ export function PurchaseOrderEditModal({
           </Button>
           {!locked ? (
             <Button onClick={onSubmit} loading={submitting} disabled={loading}>
-              Simpan Perubahan
+              {settled ? "Simpan Revisi" : "Simpan Perubahan"}
             </Button>
           ) : null}
         </>
@@ -442,7 +473,17 @@ export function PurchaseOrderEditModal({
         </p>
       ) : (
         <div className="space-y-4">
-          {priceOnly ? (
+          {settled ? (
+            <div className="space-y-1 rounded-md border border-warning-300 bg-warning-50 px-3 py-2.5 text-sm text-neutral-800">
+              <p className="font-semibold text-warning-700">
+                Nota ini sudah lunas. Nominal bayarnya ikut total nota.
+              </p>
+              <p className="text-xs leading-relaxed">
+                Kas dan jurnal pelunasannya ikut disesuaikan. Tanggal bayar dan
+                rekeningnya tetap.
+              </p>
+            </div>
+          ) : priceOnly ? (
             <div className="rounded-md border border-warning-300 bg-warning-50 px-3 py-2.5 text-sm">
               <p className="flex items-center gap-1.5 font-semibold text-warning-700">
                 <Lock className="size-4" aria-hidden /> Barang sudah diterima —
@@ -469,7 +510,7 @@ export function PurchaseOrderEditModal({
 
           <div className="grid gap-3 md:grid-cols-2">
             <DatePicker
-              label="Tanggal PO"
+              label={settled ? "Tanggal Nota" : "Tanggal PO"}
               value={purchaseDate}
               onChange={(v) => setPurchaseDate(v ?? todayJakartaIso())}
               clearable={false}
@@ -497,41 +538,47 @@ export function PurchaseOrderEditModal({
             />
           </div>
 
-          <div className="grid gap-3 md:grid-cols-3">
-            <Select
-              label="Metode Pembayaran"
-              options={[
-                ...PAYMENT_OPTIONS,
-                /* Sesi AE-257 — hanya muncul untuk nota yang memang sudah
-                 * Saldo Kurir; server menolak memindahkan nota lain ke sini. */
-                ...(loadedMethod === "courier"
-                  ? [{ value: "courier" as const, label: "Saldo Kurir (Daily Market)" }]
-                  : []),
-              ].map((p) => ({
-                value: p.value,
-                label: p.label,
-              }))}
-              value={paymentMethod}
-              onValueChange={(v) => setPaymentMethod(v as PaymentMethod)}
-            />
-            <Input
-              label="TOP (hari)"
-              type="text"
-              inputMode="numeric"
-              placeholder="mis. 14"
-              value={paymentTerm}
-              onChange={(e) =>
-                setPaymentTerm(sanitizePaymentTermInput(e.target.value))
-              }
-              disabled={paymentMethod !== "top"}
-              hint={
-                paymentMethod !== "top"
-                  ? "Hanya aktif untuk TOP"
-                  : dueLabel
-                    ? `Jatuh tempo: ${dueLabel} — cocokkan dengan faktur`
-                    : `Jatuh tempo = tanggal PO + sekian hari (1–${PAYMENT_TERM_MAX_DAYS})`
-              }
-            />
+          {/* Nota lunas: metode & tempo sudah tidak menentukan apa-apa, jadi
+              tidak ditampilkan (Hick). Nilainya tetap dikirim apa adanya. */}
+          <div className={cn("grid gap-3", !settled && "md:grid-cols-3")}>
+            {settled ? null : (
+              <>
+                <Select
+                  label="Metode Pembayaran"
+                  options={[
+                    ...PAYMENT_OPTIONS,
+                    /* Sesi AE-257 — hanya muncul untuk nota yang memang sudah
+                     * Saldo Kurir; server menolak memindahkan nota lain ke sini. */
+                    ...(loadedMethod === "courier"
+                      ? [{ value: "courier" as const, label: "Saldo Kurir (Daily Market)" }]
+                      : []),
+                  ].map((p) => ({
+                    value: p.value,
+                    label: p.label,
+                  }))}
+                  value={paymentMethod}
+                  onValueChange={(v) => setPaymentMethod(v as PaymentMethod)}
+                />
+                <Input
+                  label="TOP (hari)"
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="mis. 14"
+                  value={paymentTerm}
+                  onChange={(e) =>
+                    setPaymentTerm(sanitizePaymentTermInput(e.target.value))
+                  }
+                  disabled={paymentMethod !== "top"}
+                  hint={
+                    paymentMethod !== "top"
+                      ? "Hanya aktif untuk TOP"
+                      : dueLabel
+                        ? `Jatuh tempo: ${dueLabel} — cocokkan dengan faktur`
+                        : `Jatuh tempo = tanggal PO + sekian hari (1–${PAYMENT_TERM_MAX_DAYS})`
+                  }
+                />
+              </>
+            )}
             <Input
               label="No. Invoice"
               placeholder="mis. INV-2026-0042"
@@ -781,9 +828,35 @@ export function PurchaseOrderEditModal({
               </span>
             ) : null}
             <span className="font-semibold text-mahakan-green-900">
-              Total PO: {formatRupiah(total)}
+              {settled ? "Total nota & nominal bayar" : "Total PO"}:{" "}
+              {formatRupiah(total)}
             </span>
           </div>
+
+          {/* Muncul hanya saat relevan, tepat di bawah total penyebabnya. */}
+          {cogsClosedYm && totalChanged ? (
+            <p className="text-right text-xs text-neutral-700">
+              HPP {cogsClosedYm.slice(5)}/{cogsClosedYm.slice(0, 4)} sudah
+              ditutup. Selisih {formatRupiah(Math.abs(total - originalTotal))}{" "}
+              masuk ke HPP bulan berikutnya yang belum ditutup.
+            </p>
+          ) : null}
+
+          {settled ? (
+            <Input
+              id="alasan-revisi"
+              label="Alasan Revisi (wajib)"
+              placeholder="mis. harga di nota Rp 32.000, terketik Rp 23.000"
+              value={reason}
+              onChange={(e) => {
+                setReason(e.target.value);
+                setReasonError(false);
+              }}
+              error={reasonError ? "Isi alasannya, minimal 5 karakter" : undefined}
+              maxLength={200}
+              hint="Minimal 5 karakter. Tersimpan di log audit."
+            />
+          ) : null}
         </div>
       )}
     </Modal>

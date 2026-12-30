@@ -182,3 +182,60 @@ export function mirrorSectionLines(
     .filter(([, amount]) => amount !== 0)
     .map(([section, amount]) => ({ section, amount }));
 }
+
+/**
+ * Selisih `ingredients.current_stock` per bahan akibat edit nota.
+ *
+ * Hanya baris yang pergerakannya masih HIDUP di angka stok sekarang yang
+ * dihitung (`movementSkipped === false`). Pergerakan yang sudah tertimpa opname
+ * dikirim pemanggil sebagai skipped: opname menyetel stok ke hasil hitung fisik,
+ * jadi mengoreksinya lagi justru merusak hasil hitung itu.
+ */
+export function mirrorStockDeltas(
+  poLines: MirrorPoLine[],
+  grLines: MirrorGrLine[],
+  insertIsLive: boolean,
+): Map<string, number> {
+  const deltas = new Map<string, number>();
+  const add = (id: string, d: number) =>
+    deltas.set(id, (deltas.get(id) ?? 0) + d);
+  const grByItem = new Map(grLines.map((g) => [g.purchaseItemId, g] as const));
+  for (const g of grLines) {
+    if (!g.movementSkipped) add(g.ingredientId, -g.movementQtyMaster);
+  }
+  for (const po of poLines) {
+    const prev = grByItem.get(po.purchaseItemId);
+    if (prev ? !prev.movementSkipped : insertIsLive) {
+      add(po.ingredientId, po.qtyMaster);
+    }
+  }
+  for (const [id, d] of deltas) if (Math.abs(d) < 1e-6) deltas.delete(id);
+  return deltas;
+}
+
+/**
+ * HPP rata-rata setelah harga satu nota dikoreksi.
+ *
+ * Yang digeser adalah selisih harga PER SATUAN, dibobot porsi stok yang berasal
+ * dari nota ini (paling banyak seluruhnya). Rumus lama membagi selisih rupiah
+ * dengan stok sekarang: kalau stoknya tinggal sedikit (habis opname), koreksi
+ * Rp 1.000/kg bisa membengkak berkali lipat, dan perubahan qty terbaca sebagai
+ * perubahan harga.
+ */
+export function correctedUnitCost(input: {
+  oldCost: number;
+  stockNow: number;
+  oldLineTotal: number;
+  oldQtyMaster: number;
+  newLineTotal: number;
+  newQtyMaster: number;
+}): number {
+  const { oldCost, stockNow, oldQtyMaster, newQtyMaster } = input;
+  if (!(stockNow > 0) || !(oldQtyMaster > 0) || !(newQtyMaster > 0)) {
+    return oldCost;
+  }
+  const perUnit =
+    input.newLineTotal / newQtyMaster - input.oldLineTotal / oldQtyMaster;
+  const share = Math.min(1, newQtyMaster / stockNow);
+  return Math.max(0, Math.round(oldCost + perUnit * share));
+}

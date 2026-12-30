@@ -4,6 +4,7 @@ import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-
 import { db } from "@/db";
 import {
   accountingPeriods,
+  cogsPeriodCloses,
   expenseCategories,
   expenses,
   goodsReceipts,
@@ -22,13 +23,17 @@ import {
 } from "@/db/schema";
 import { computeNewWac } from "@/features/cogs/cogs-calc";
 import { cascadeCostUpdate } from "@/features/inventory/preparation-flow";
-import { getStockMode } from "@/features/inventory/flag";
+import { getStockMode, isPeriodicStock } from "@/features/inventory/flag";
 import {
   applyPrReceiveDelta,
   computePrStatus,
 } from "@/features/purchase-requests/group-items-pure";
 import { fetchLastFinalizedOpname } from "@/features/stock-opname/queries";
-import { planGrMirror } from "./gr-mirror-pure";
+import {
+  correctedUnitCost,
+  mirrorStockDeltas,
+  planGrMirror,
+} from "./gr-mirror-pure";
 /* Sesi AE-216 — uang satu baris pembelian = Total Bayar dari nota. */
 import { isLineTotalConsistent, resolveLineTotal } from "./line-total";
 import { toJakartaDateOnly } from "@/lib/date";
@@ -39,10 +44,12 @@ import { logAndSanitize } from "@/lib/server-error";
 import {
   computeNewStock,
   formatMovementDelta,
+  resolveStockDecimal,
 } from "@/lib/stock-decimal";
 import {
   classifyPurchaseAgainstOpname,
   convertPurchaseQty,
+  displayUnit,
   mergePackConversions,
   resolveQtyToMaster,
   shouldSkipStockUpdate,
@@ -2499,6 +2506,10 @@ export async function getPurchaseEditContext(id: string): Promise<
     editable: boolean;
     priceOnly: boolean;
     blockedReason: string | null;
+    /** Hutang TOP yang sudah lunas — revisi ikut mengubah pelunasannya. */
+    settled: boolean;
+    /** YYYY-MM bulan penerimaan yang HPP-nya sudah ditutup, kalau ada. */
+    cogsClosedYm: string | null;
   }>
 > {
   const session = await requireSession();
@@ -2509,18 +2520,38 @@ export async function getPurchaseEditContext(id: string): Promise<
   if (!detail) return fail("NOT_FOUND", "Pembelian tidak ditemukan");
 
   const [grCount] = await db
-    .select({ n: sql<number>`count(*)::int` })
+    .select({
+      n: sql<number>`count(*)::int`,
+      ym: sql<string | null>`to_char(min(${goodsReceipts.receivedDate}), 'YYYY-MM')`,
+    })
     .from(goodsReceipts)
     .where(eq(goodsReceipts.purchaseId, id));
   const goodsReceiptCount = Number(grCount?.n ?? 0);
   const priceOnly = goodsReceiptCount > 0;
+  const settled = detail.paymentMethod === "top" && detail.status === "paid";
+
+  const [cogsClose] = grCount?.ym
+    ? await db
+        .select({ ym: cogsPeriodCloses.periodYm })
+        .from(cogsPeriodCloses)
+        .where(
+          and(
+            eq(cogsPeriodCloses.outletId, session.user.outletId),
+            eq(cogsPeriodCloses.periodYm, grCount.ym),
+          ),
+        )
+        .limit(1)
+    : [];
 
   let blockedReason: string | null = null;
   if (detail.status === "cancelled") {
     blockedReason = "PO ini sudah dibatalkan.";
-  } else if (detail.paymentMethod === "top" && detail.status === "paid") {
+  } else if (
+    settled &&
+    !hasPermission(session.user.role, "accounting.journal.post")
+  ) {
     blockedReason =
-      "Hutang TOP ini sudah ditandai lunas — nilainya sudah dipakai jurnal pelunasan.";
+      "Hutang ini sudah lunas. Hanya owner yang boleh merevisinya, karena kas dan jurnal pelunasannya ikut berubah.";
   } else if (!priceOnly && detail.receiptStatus !== "ordered") {
     blockedReason =
       "Ini pembelian langsung (bukan lewat alur PO → Terima Barang). Kalau ada yang salah, batalkan lalu catat ulang.";
@@ -2532,6 +2563,8 @@ export async function getPurchaseEditContext(id: string): Promise<
     editable: blockedReason === null,
     priceOnly,
     blockedReason,
+    settled,
+    cogsClosedYm: cogsClose?.ym ?? null,
   });
 }
 
@@ -2566,8 +2599,11 @@ export async function getPurchaseEditContext(id: string): Promise<
  *       - jurnal GR (dibalik lalu diposting ulang) — lihat
  *         `resyncJournalForGoodsReceipt`
  *
- * Ditolak: PO yang sudah dibatalkan, hutang TOP yang sudah ditandai lunas
- * (nilainya sudah dipakai jurnal pelunasan), dan pembelian instan lama
+ * Hutang TOP yang sudah LUNAS boleh direvisi owner, wajib dengan alasan.
+ * Nota dianggap dibayar penuh, jadi baris kas dan jurnal pelunasannya ikut
+ * disetel ke nilai baru; tanggal, bank, dan status lunasnya tetap.
+ *
+ * Ditolak: PO yang sudah dibatalkan dan pembelian instan lama
  * (`createPurchase`, tanpa baris GR) yang efeknya melekat ke purchaseId —
  * itu harus dibatalkan lalu dicatat ulang.
  */
@@ -2604,6 +2640,20 @@ export async function updatePurchaseOrder(
   let receiptsResynced = 0;
   let expensesTouched = 0;
   let oldTotalAmount = 0;
+  let settledAmount: number | null = null;
+  let payJournal: {
+    entryDate: string;
+    debitAccountId: string;
+    creditAccountId: string;
+    total: number;
+  } | null = null;
+
+  /* Dibaca sebelum transaksi: keduanya memakai koneksi sendiri, dan membukanya
+   * sambil transaksi berjalan menahan dua koneksi pool sekaligus. */
+  const [lastOpname, supplierName] = await Promise.all([
+    fetchLastFinalizedOpname(session.user.outletId),
+    resolveSupplierName(v.supplierId),
+  ]);
 
   try {
     await db.transaction(async (tx) => {
@@ -2620,8 +2670,16 @@ export async function updatePurchaseOrder(
         .limit(1);
       if (!po) throw new Error("NOT_FOUND");
       if (po.status === "cancelled") throw new Error("CANCELLED");
-      if (po.paymentMethod === "top" && po.status === "paid") {
-        throw new Error("ALREADY_SETTLED");
+      const settled = po.paymentMethod === "top" && po.status === "paid";
+      if (settled) {
+        if (!hasPermission(session.user.role, "accounting.journal.post")) {
+          throw new Error("SETTLED_OWNER_ONLY");
+        }
+        if ((v.reason ?? "").length < 5) throw new Error("SETTLED_NO_REASON");
+        if (v.paymentMethod !== "top") throw new Error("SETTLED_METHOD");
+        if (po.paidAt && v.purchaseDate > toJakartaDateOnly(po.paidAt)) {
+          throw new Error("SETTLED_DATE");
+        }
       }
       /* Sesi AE-257 — pindah KE saldo kurir lewat Edit melewati rem saldo
        * Daily Market. Nota yang sudah Saldo Kurir boleh tetap Saldo Kurir. */
@@ -2644,6 +2702,47 @@ export async function updatePurchaseOrder(
         throw new Error("LEGACY_INSTANT");
       }
 
+      /* Jurnal pelunasan yang berlaku sekarang. Dibaca di depan supaya bentuk
+       * yang tak terduga ditolak sebelum ada baris yang berubah. */
+      let payEntry: {
+        entryDate: string;
+        debitAccountId: string;
+        creditAccountId: string;
+        amount: number;
+      } | null = null;
+      if (settled) {
+        const payLines = await tx
+          .select({
+            entryDate: journalEntries.entryDate,
+            accountId: journalLines.accountId,
+            debit: journalLines.debit,
+            credit: journalLines.credit,
+          })
+          .from(journalEntries)
+          .innerJoin(journalLines, eq(journalLines.entryId, journalEntries.id))
+          .where(
+            and(
+              eq(journalEntries.outletId, session.user.outletId),
+              eq(journalEntries.sourceType, "purchase_pay"),
+              eq(journalEntries.sourceId, po.id),
+              eq(journalEntries.status, "posted"),
+            ),
+          );
+        if (payLines.length > 0) {
+          const debit = payLines.find((l) => Number(l.debit) > 0);
+          const credit = payLines.find((l) => Number(l.credit) > 0);
+          if (payLines.length !== 2 || !debit || !credit) {
+            throw new Error("PAY_JOURNAL_UNUSUAL");
+          }
+          payEntry = {
+            entryDate: String(debit.entryDate),
+            debitAccountId: debit.accountId,
+            creditAccountId: credit.accountId,
+            amount: Number(debit.debit),
+          };
+        }
+      }
+
       /* Jurnal GR diposting ulang dengan entry_date = tanggal terima. Kalau
        * periode bulan itu sudah dikunci, recordJournal akan throw — tapi itu
        * terjadi SETELAH commit (hook fire-and-forget), sehingga nilai GR,
@@ -2652,7 +2751,10 @@ export async function updatePurchaseOrder(
        * dicegat di depan seperti di markPurchasePaid. */
       if (priceOnly) {
         const months = Array.from(
-          new Set(grRows.map((gr) => String(gr.receivedDate).slice(0, 7))),
+          new Set([
+            ...grRows.map((gr) => String(gr.receivedDate).slice(0, 7)),
+            ...(payEntry ? [payEntry.entryDate.slice(0, 7)] : []),
+          ]),
         );
         for (const ym of months) {
           const [year, month] = ym.split("-").map(Number);
@@ -2800,6 +2902,29 @@ export async function updatePurchaseOrder(
         }
       }
 
+      /* Pergerakan stok yang masih "hidup" di angka stok sekarang.
+       *
+       * Outlet periodik (HPP dari opname) boleh mengubah qty nota yang pernah
+       * menambah stok: selisihnya diterapkan ke stok, KECUALI sudah ada opname
+       * sesudahnya, karena opname menimpa stok dengan hasil hitung fisik.
+       * Outlet perpetual tetap ditolak (LEGACY_STOCK_LOCKED): di sana qty sudah
+       * terpakai di HPP penjualan. */
+      const periodic = isPeriodicStock(
+        await getStockMode(session.user.outletId, tx),
+      );
+      const isLiveMovement = (m: {
+        skippedStockUpdate: boolean;
+        createdAt: Date;
+      }) =>
+        !m.skippedStockUpdate &&
+        !(periodic && lastOpname && m.createdAt <= lastOpname.finalizedAt);
+      const stockDeltas = new Map<string, number>();
+      let insertIsLive = false;
+      /** Qty satuan dasar sebelum edit, per baris GR — untuk koreksi HPP. */
+      const oldMasterQty = new Map<string, number>();
+      /** Baris GR yang bahannya baru; HPP-nya dihitung sebagai belanja baru. */
+      const newIngredientItemIds = new Set<string>();
+
       // ---- Tulis baris item ----
       const keptIds = new Set(
         v.items.map((i) => i.id).filter((id): id is string => Boolean(id)),
@@ -2827,21 +2952,22 @@ export async function updatePurchaseOrder(
             .map((g) => g.movementId)
             .filter((x): x is string => Boolean(x));
 
-          /* Pergerakan yang BENAR-BENAR menambah stok tidak boleh dibuang
-           * begitu saja — nilai persediaan & HPP sudah memakainya. Tolak,
-           * sama seperti perubahan qty di pembelian era perpetual. */
+          /* Pergerakan yang masih terhitung di stok: stoknya dikembalikan
+           * (periodik) atau ditolak (perpetual, sudah terpakai di HPP). */
           if (orphanMovementIds.length > 0) {
-            const [stillCounted] = await tx
-              .select({ n: sql<number>`count(*)::int` })
+            const orphanMovements = await tx
+              .select()
               .from(inventoryMovements)
-              .where(
-                and(
-                  inArray(inventoryMovements.id, orphanMovementIds),
-                  eq(inventoryMovements.skippedStockUpdate, false),
-                ),
+              .where(inArray(inventoryMovements.id, orphanMovementIds));
+            for (const m of orphanMovements) {
+              if (!isLiveMovement(m)) continue;
+              if (!periodic) throw new Error("LEGACY_STOCK_LOCKED");
+              insertIsLive = true;
+              stockDeltas.set(
+                m.ingredientId,
+                (stockDeltas.get(m.ingredientId) ?? 0) -
+                  Math.abs(Number(m.qtyDeltaDecimal ?? m.qtyDelta)),
               );
-            if (Number(stillCounted?.n ?? 0) > 0) {
-              throw new Error("LEGACY_STOCK_LOCKED");
             }
           }
 
@@ -3008,8 +3134,17 @@ export async function updatePurchaseOrder(
             ? movementById.get(prevGr.movementId)
             : undefined;
 
+          /* Faktor lama hanya sah kalau bahan DAN satuannya tetap. Kg → gr
+           * dengan faktor lama meleset 1000×. */
+          const prevItem = existingById.get(id);
+          const sameUnit =
+            prevItem !== undefined &&
+            prevItem.ingredientId === item.ingredientId &&
+            displayUnit(prevItem.unitOverride ?? prevItem.unitSnapshot) ===
+              displayUnit(item.unit?.trim() || ing.unit);
+
           let qtyMaster: number | null = null;
-          if (prevGr && prevMv) {
+          if (prevGr && prevMv && sameUnit) {
             const oldNota = Number(
               prevGr.receivedQtyDecimal ?? prevGr.receivedQty,
             );
@@ -3061,26 +3196,76 @@ export async function updatePurchaseOrder(
             movementQtyMaster: mv
               ? Math.abs(Number(mv.qtyDeltaDecimal ?? mv.qtyDelta))
               : 0,
-            /* Tanpa movement dianggap ber-skip: tidak ada stok yang tersentuh. */
-            movementSkipped: mv ? mv.skippedStockUpdate : true,
+            /* Tanpa movement / sudah tertimpa opname dianggap ber-skip: tidak
+             * ada stok yang perlu dikoreksi. */
+            movementSkipped: mv ? !isLiveMovement(mv) : true,
             ingredientId: g.ingredientId,
           };
         });
 
         const actions = planGrMirror(poLinesForMirror, grLinesForMirror);
-
-        /* Pembelian era PERPETUAL (movement-nya benar-benar menambah stok)
-         * ditolak kalau qty-nya berubah atau barisnya dibuang. Merambatkan
-         * qty di sana berarti ikut membongkar nilai persediaan & HPP rata-rata
-         * yang sudah terpakai laporan — kelas drift yang direkonsiliasi manual
-         * di audit AE-181. Lebih jujur menolak dan menyuruh batalkan-catat-ulang
-         * daripada diam-diam menggeser nilai persediaan.
-         * Mode periodic yang berlaku sekarang selalu ber-skip → tidak kena. */
-        for (const a of actions) {
-          if (a.kind !== "insert" && a.stockDelta !== 0) {
-            throw new Error("LEGACY_STOCK_LOCKED");
-          }
+        for (const g of grLinesForMirror) {
+          oldMasterQty.set(g.grItemId, g.movementQtyMaster);
         }
+
+        /* Baris baru ikut menambah stok hanya kalau penerimaan ini memang
+         * masih hidup di stok — satu nota tidak boleh setengah-setengah. */
+        insertIsLive ||= grLinesForMirror.some((g) => !g.movementSkipped);
+        const mirrorDeltas = mirrorStockDeltas(
+          poLinesForMirror,
+          grLinesForMirror,
+          insertIsLive,
+        );
+        /* Outlet perpetual: qty sudah terpakai di nilai persediaan & HPP
+         * penjualan (kelas drift audit AE-181) — tolak, jangan digeser. */
+        if (!periodic && mirrorDeltas.size > 0) {
+          throw new Error("LEGACY_STOCK_LOCKED");
+        }
+        for (const [ingredientId, delta] of mirrorDeltas) {
+          stockDeltas.set(
+            ingredientId,
+            (stockDeltas.get(ingredientId) ?? 0) + delta,
+          );
+        }
+        for (const [ingredientId, delta] of stockDeltas) {
+          if (Math.abs(delta) < 1e-6) continue;
+          const [ing] = await tx
+            .select()
+            .from(ingredients)
+            .where(eq(ingredients.id, ingredientId))
+            .for("update")
+            .limit(1);
+          if (!ing) continue;
+          const next = computeNewStock({
+            currentBigint: ing.currentStock,
+            currentDecimal: ing.currentStockDecimal,
+            delta,
+          });
+          await tx
+            .update(ingredients)
+            .set({
+              currentStock: next.bigint,
+              currentStockDecimal: next.decimal,
+              updatedAt: new Date(),
+              updatedBy: session.user.id,
+            })
+            .where(eq(ingredients.id, ingredientId));
+        }
+
+        /* `received_qty` di baris PO ikut, kalau tidak hapus-GR sesudahnya
+         * menghitung sisa penerimaan dari qty lama. */
+        for (const line of poLinesForMirror) {
+          await tx
+            .update(purchaseItems)
+            .set({
+              receivedQty: Math.max(1, Math.round(line.qtyNota)),
+              receivedQtyDecimal: line.qtyNota.toFixed(4),
+            })
+            .where(eq(purchaseItems.id, line.purchaseItemId));
+        }
+        const mirrorLineByItemId = new Map(
+          poLinesForMirror.map((l) => [l.purchaseItemId, l] as const),
+        );
 
         for (const a of actions) {
           if (a.kind === "delete") {
@@ -3102,11 +3287,28 @@ export async function updatePurchaseOrder(
           }
 
           if (a.kind === "update") {
+            /* Bahan diganti di baris yang sama: penerimaan & pergerakannya
+             * ikut pindah bahan. Tanpa ini laporan pemakaian dan akun
+             * persediaan di jurnal tetap memakai bahan yang lama. */
+            const line = mirrorLineByItemId.get(a.purchaseItemId)!;
+            const swapped = grLinesForMirror.some(
+              (g) =>
+                g.grItemId === a.grItemId && g.ingredientId !== a.ingredientId,
+            );
+            if (swapped) newIngredientItemIds.add(a.purchaseItemId);
             await tx
               .update(goodsReceiptItems)
               .set({
                 receivedQty: Math.max(1, Math.round(a.receivedQtyNota)),
                 receivedQtyDecimal: a.receivedQtyNota.toFixed(4),
+                ...(swapped
+                  ? {
+                      ingredientId: a.ingredientId,
+                      ingredientNameSnapshot: line.ingredientName,
+                      unitSnapshot: line.unitSnapshot,
+                      sectionSnapshot: line.sectionSnapshot,
+                    }
+                  : {}),
               })
               .where(eq(goodsReceiptItems.id, a.grItemId));
             if (a.movementId) {
@@ -3115,18 +3317,14 @@ export async function updatePurchaseOrder(
                 .set({
                   qtyDelta: Math.max(1, Math.round(a.qtyMaster)),
                   qtyDeltaDecimal: a.qtyMaster.toFixed(4),
+                  ...(swapped ? { ingredientId: a.ingredientId } : {}),
                 })
                 .where(eq(inventoryMovements.id, a.movementId));
             }
             continue;
           }
 
-          /* Baris baru: buat pergerakan + baris penerimaannya. Flag skip
-           * mengikuti pergerakan yang sudah ada di GR ini supaya satu
-           * penerimaan tidak setengah menyentuh stok setengah tidak. */
-          const skipStock = movementRows.length > 0
-            ? movementRows.every((m) => m.skippedStockUpdate)
-            : true;
+          newIngredientItemIds.add(a.purchaseItemId);
           const [mv] = await tx
             .insert(inventoryMovements)
             .values({
@@ -3142,7 +3340,7 @@ export async function updatePurchaseOrder(
                 a.qtyMaster > 0 ? Math.round(a.lineTotal / a.qtyMaster) : 0,
               referenceType: "manual",
               referenceId: po.id,
-              skippedStockUpdate: skipStock,
+              skippedStockUpdate: !insertIsLive,
               reason: `Tambahan baris dari koreksi PO ${po.invoiceNo ?? po.id.slice(0, 8)}`,
               createdBy: session.user.id,
             })
@@ -3167,13 +3365,22 @@ export async function updatePurchaseOrder(
 
       // ---- Sinkronkan turunan GR (mode harga-saja) ----
       let lastExpenseId: string | null = null;
+      let receivedTotal = 0;
       if (priceOnly) {
-        const costByItemId = new Map<string, number>();
+        const costByItemId = new Map<
+          string,
+          { unitCost: number; lineTotal: number }
+        >();
         for (const item of v.items) {
           /* Sesi AE-200 — pakai id FINAL, bukan item.id, supaya baris yang
            * baru ditambah ikut dapat harga (dulu baris baru terlewat). */
           const id = finalItemIds.get(item);
-          if (id) costByItemId.set(id, item.unitCost);
+          if (id) {
+            costByItemId.set(id, {
+              unitCost: item.unitCost,
+              lineTotal: resolveLineTotal(item),
+            });
+          }
         }
         const isTop = po.paymentMethod === "top";
         const label = po.invoiceNo ?? `purchase ${po.id.slice(0, 8)}`;
@@ -3187,10 +3394,14 @@ export async function updatePurchaseOrder(
           let grTotal = 0;
           const bySection = new Map<string, number>();
           for (const gi of grItems) {
-            const newUnitCost = costByItemId.get(gi.purchaseItemId);
-            if (newUnitCost === undefined) continue;
-            const rawQty = Number(gi.receivedQtyDecimal ?? gi.receivedQty);
-            const newLineTotal = Math.round(rawQty * newUnitCost);
+            const cost = costByItemId.get(gi.purchaseItemId);
+            if (!cost) continue;
+            /* Total Bayar dari nota, bukan qty × harga: penerimaannya selalu
+             * tunggal (MULTI_GR ditolak) dan qty-nya sudah disamakan dengan PO
+             * di atas. Mengalikan ulang membuang sisa pembulatan, sehingga
+             * nota Rp 646.421 terbayar Rp 646.416. */
+            const newUnitCost = cost.unitCost;
+            const newLineTotal = cost.lineTotal;
             const oldLineTotal = Number(gi.totalCost);
             grTotal += newLineTotal;
             const key = gi.sectionSnapshot ?? "null";
@@ -3232,7 +3443,11 @@ export async function updatePurchaseOrder(
              * → tidak ada nilai persediaan yang perlu dikoreksi. */
             if (mv.skippedStockUpdate) continue;
             const deltaValue = newLineTotal - oldLineTotal;
-            if (deltaValue === 0) continue;
+            const isNewIngredient = newIngredientItemIds.has(gi.purchaseItemId);
+            if (deltaValue === 0 && !isNewIngredient) continue;
+            /* Bahan baru di nota yang stoknya sudah tertimpa opname: tidak ada
+             * stok dari nota ini yang bisa dirata-ratakan. */
+            if (isNewIngredient && !isLiveMovement(mv)) continue;
             const [ing] = await tx
               .select()
               .from(ingredients)
@@ -3240,13 +3455,26 @@ export async function updatePurchaseOrder(
               .for("update")
               .limit(1);
             if (!ing) continue;
-            const stockNow = Number(ing.currentStockDecimal ?? ing.currentStock);
-            if (!(stockNow > 0)) continue;
-            const oldCost = ing.costPerUnit;
-            const newCost = Math.max(
-              0,
-              Math.round(oldCost + deltaValue / stockNow),
+            const stockNow = resolveStockDecimal(
+              ing.currentStock,
+              ing.currentStockDecimal,
             );
+            const oldCost = ing.costPerUnit;
+            const newCost = isNewIngredient
+              ? computeNewWac({
+                  oldQty: stockNow - masterQty,
+                  oldCost,
+                  purchaseQty: masterQty,
+                  purchaseTotal: newLineTotal,
+                }).newCost
+              : correctedUnitCost({
+                  oldCost,
+                  stockNow,
+                  oldLineTotal,
+                  oldQtyMaster: oldMasterQty.get(gi.id) ?? masterQty,
+                  newLineTotal,
+                  newQtyMaster: masterQty,
+                });
             if (newCost === oldCost) continue;
             await tx
               .update(ingredients)
@@ -3368,6 +3596,7 @@ export async function updatePurchaseOrder(
             .where(eq(goodsReceipts.id, gr.id));
           if (expenseId) lastExpenseId = expenseId;
           receiptsResynced += 1;
+          receivedTotal += grTotal;
 
           journalJobs.push({
             goodsReceiptId: gr.id,
@@ -3384,6 +3613,50 @@ export async function updatePurchaseOrder(
               amount,
             })),
           });
+        }
+      }
+
+      // ---- Pelunasan (hutang yang sudah lunas) ----
+      if (settled) {
+        /* expenses.amount & jurnal pelunasan sama-sama wajib > 0. */
+        if (receivedTotal <= 0) throw new Error("SETTLED_ZERO");
+        settledAmount = receivedTotal;
+        const label = buildPurchaseLabel({
+          supplierName,
+          invoiceNo: v.invoiceNo ?? null,
+          purchaseDate: v.purchaseDate,
+        });
+        if (po.expenseId) {
+          const [exp] = await tx
+            .select({ description: expenses.description })
+            .from(expenses)
+            .where(and(eq(expenses.id, po.expenseId), isNull(expenses.deletedAt)))
+            .limit(1);
+          if (exp) {
+            await tx
+              .update(expenses)
+              .set({
+                amount: receivedTotal,
+                description: `${exp.description.split(" — ")[0]} — ${label}`,
+                updatedAt: new Date(),
+                updatedBy: session.user.id,
+              })
+              .where(eq(expenses.id, po.expenseId));
+            expensesTouched += 1;
+          }
+        }
+        /* Jurnal pelunasan hanya diposting ulang kalau isinya memang berubah,
+         * supaya centang "cocok rekening koran" tidak hilang percuma. */
+        if (
+          payEntry &&
+          (payEntry.amount !== receivedTotal || po.supplierId !== v.supplierId)
+        ) {
+          payJournal = {
+            entryDate: payEntry.entryDate,
+            debitAccountId: payEntry.debitAccountId,
+            creditAccountId: payEntry.creditAccountId,
+            total: receivedTotal,
+          };
         }
       }
 
@@ -3410,7 +3683,7 @@ export async function updatePurchaseOrder(
           receiptImageUrls: urls,
           totalAmount: total,
           /* Backlink kas menunjuk expense GR terakhir yang masih hidup. */
-          expenseId: priceOnly ? lastExpenseId : po.expenseId,
+          expenseId: priceOnly && !settled ? lastExpenseId : po.expenseId,
           updatedAt: new Date(),
           updatedBy: session.user.id,
         })
@@ -3421,15 +3694,37 @@ export async function updatePurchaseOrder(
     if (msg === "NOT_FOUND") return fail("NOT_FOUND", "PO tidak ditemukan");
     if (msg === "CANCELLED")
       return fail("BAD_STATE", "PO sudah dibatalkan — tidak bisa diedit");
-    if (msg === "ALREADY_SETTLED")
+    if (msg === "SETTLED_OWNER_ONLY")
+      return fail(
+        "FORBIDDEN",
+        "Hutang ini sudah lunas. Hanya owner yang boleh merevisinya, karena kas dan jurnal pelunasannya ikut berubah.",
+      );
+    if (msg === "SETTLED_NO_REASON")
+      return fail("VALIDATION_ERROR", "Alasan revisi minimal 5 karakter");
+    if (msg === "SETTLED_METHOD")
       return fail(
         "BAD_STATE",
-        "Hutang TOP ini sudah ditandai lunas. Nilainya sudah dipakai jurnal pelunasan, jadi tidak bisa diedit lagi.",
+        "Hutang ini sudah lunas, jadi jenisnya tetap TOP. Kalau yang salah cara bayarnya, pakai tombol Ubah Metode.",
+      );
+    if (msg === "SETTLED_DATE")
+      return fail(
+        "VALIDATION_ERROR",
+        "Tanggal nota tidak boleh sesudah tanggal pelunasannya. Kalau tanggal bayarnya yang salah, pakai tombol Ubah Tanggal dulu.",
+      );
+    if (msg === "SETTLED_ZERO")
+      return fail(
+        "VALIDATION_ERROR",
+        "Total nota yang sudah lunas tidak boleh Rp 0. Kalau notanya memang tidak ada, batalkan pembeliannya di tab PO.",
+      );
+    if (msg === "PAY_JOURNAL_UNUSUAL")
+      return fail(
+        "BAD_STATE",
+        "Jurnal pelunasan nota ini bentuknya tidak biasa (bukan satu debit dan satu kredit), jadi tidak bisa disesuaikan otomatis. Koreksi lewat Akuntansi.",
       );
     if (msg.startsWith("PERIOD_LOCKED:"))
       return fail(
         "BAD_STATE",
-        `Barang PO ini diterima di periode ${msg.slice("PERIOD_LOCKED:".length)} yang sudah dikunci — jurnalnya tidak bisa diperbarui. Buka periode itu dulu di menu Akuntansi kalau harganya memang harus dikoreksi.`,
+        `Penerimaan atau pelunasan nota ini ada di periode ${msg.slice("PERIOD_LOCKED:".length)} yang sudah dikunci, jadi jurnalnya tidak bisa diperbarui. Buka periode itu dulu di menu Akuntansi kalau memang harus dikoreksi.`,
       );
     if (msg === "LEGACY_INSTANT")
       return fail(
@@ -3520,8 +3815,10 @@ export async function updatePurchaseOrder(
     payload: {
       summary: `Edit PO — total ${oldTotalAmount} → ${newTotalAmount} (${v.items.length} item${
         priceOnly ? ", mode harga-saja" : ""
-      })`,
+      })${settledAmount !== null ? `, revisi hutang lunas — ${v.reason}` : ""}`,
       context: {
+        reason: v.reason ?? null,
+        settledAmount,
         priceOnly,
         oldTotalAmount,
         newTotalAmount,
@@ -3558,12 +3855,39 @@ export async function updatePurchaseOrder(
     }
   }
 
+  /* `as` — TypeScript tidak melacak penugasan di dalam callback transaksi. */
+  const payJob = payJournal as {
+    entryDate: string;
+    debitAccountId: string;
+    creditAccountId: string;
+    total: number;
+  } | null;
+  if (payJob) {
+    const { fireJournalHook, resyncJournalForPurchasePay } = await import(
+      "@/features/accounting/hooks"
+    );
+    fireJournalHook(
+      async () =>
+        resyncJournalForPurchasePay({
+          outletId: session.user.outletId,
+          purchaseId: v.id,
+          purchaseLabel: await resolvePurchaseLabel(v.id),
+          ...payJob,
+          reason: v.reason ?? "",
+          actorId: session.user.id,
+        }),
+      "purchase_pay",
+      { sourceId: v.id, outletId: session.user.outletId },
+    );
+  }
+
   return ok({
     id: v.id,
     totalAmount: newTotalAmount,
     receiptsResynced,
     expensesTouched,
     priceOnly,
+    settledAmount,
   });
 }
 

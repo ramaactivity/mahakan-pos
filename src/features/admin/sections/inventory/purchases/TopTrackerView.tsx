@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Clock,
   History,
+  Pencil,
   RefreshCw,
 } from "lucide-react";
 import {
@@ -40,6 +41,7 @@ import { useSession } from "@/features/auth/SessionProvider";
 import { hasPermission } from "@/lib/auth/rbac";
 import { formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { PurchaseOrderEditModal } from "./PurchaseOrderEditModal";
 
 type Filter = "all" | "due_soon" | "overdue";
 
@@ -99,6 +101,9 @@ export function TopTrackerView() {
   const canFixPayDate = role
     ? hasPermission(role, "accounting.journal.post")
     : false;
+
+  const canEdit = role ? hasPermission(role, "purchase.update") : false;
+  const [reviseId, setReviseId] = useState<string | null>(null);
 
   const [items, setItems] = useState<TopHistoryItem[]>([]);
   const [summary, setSummary] = useState<TopHistorySummary | null>(null);
@@ -439,7 +444,7 @@ export function TopTrackerView() {
                             <span className="text-neutral-400">—</span>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-right font-mono">
+                        <td className="whitespace-nowrap px-4 py-3 text-right font-mono">
                           {formatRupiah(p.totalAmount)}
                         </td>
                         <td className="px-4 py-3 text-xs">
@@ -454,6 +459,7 @@ export function TopTrackerView() {
                             </>
                           ) : (
                             <Badge
+                              className="whitespace-nowrap"
                               variant={
                                 p.status === "paid" ? "success" : "neutral"
                               }
@@ -503,41 +509,58 @@ export function TopTrackerView() {
                         <td className="px-4 py-3 text-right">
                           {p.status === "paid" ? (
                             canFixPayDate ? (
-                              <div className="flex flex-wrap justify-end gap-1">
+                              /* Satu aksi menonjol per baris (Hick, Von
+                               * Restorff). Dua koreksi pelunasan satu kelompok
+                               * dan tetap di letak lamanya (Proximity, Jakob). */
+                              <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
                                 <Button
                                   size="sm"
-                                  variant="ghost"
-                                  onClick={() => {
-                                    setFixTarget(p);
-                                    setFixDate(
-                                      p.paidAt
-                                        ? p.paidAt.slice(0, 10)
-                                        : todayJakartaIso(),
-                                    );
-                                    setFixReason("");
-                                  }}
-                                  title="Koreksi tanggal pembayaran"
+                                  variant="outline"
+                                  onClick={() => setReviseId(p.id)}
+                                  title="Betulkan bahan, qty, harga, supplier, atau nomor nota"
                                 >
-                                  <CalendarClock
-                                    className="size-4"
-                                    aria-hidden
-                                  />{" "}
-                                  Ubah Tanggal
+                                  <Pencil className="size-4" aria-hidden />{" "}
+                                  Revisi Nota
                                 </Button>
-                                {/* Sesi AE-199 — koreksi metode pembayaran. */}
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => {
-                                    setMethodTarget(p);
-                                    setMethodValue("cash");
-                                    setMethodReason("");
-                                  }}
-                                  title="Koreksi metode pembayaran"
-                                >
-                                  <Wallet className="size-4" aria-hidden /> Ubah
-                                  Metode
-                                </Button>
+                                <div className="flex gap-1 whitespace-nowrap">
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => {
+                                      setFixTarget(p);
+                                      setFixDate(
+                                        p.paidAt
+                                          ? p.paidAt.slice(0, 10)
+                                          : todayJakartaIso(),
+                                      );
+                                      setFixReason("");
+                                    }}
+                                    title="Koreksi tanggal pembayaran"
+                                  >
+                                    <CalendarClock
+                                      className="hidden size-4 xl:block"
+                                      aria-hidden
+                                    />{" "}
+                                    Ubah Tanggal
+                                  </Button>
+                                  {/* Sesi AE-199 — koreksi metode pembayaran. */}
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => {
+                                      setMethodTarget(p);
+                                      setMethodValue("cash");
+                                      setMethodReason("");
+                                    }}
+                                    title="Koreksi metode pembayaran"
+                                  >
+                                    <Wallet
+                                      className="hidden size-4 xl:block"
+                                      aria-hidden
+                                    />{" "}
+                                    Ubah Metode
+                                  </Button>
+                                </div>
                               </div>
                             ) : (
                               <span className="text-xs text-neutral-400">—</span>
@@ -545,21 +568,33 @@ export function TopTrackerView() {
                           ) : p.status !== "pending_payment" ? (
                             <span className="text-xs text-neutral-400">—</span>
                           ) : canMarkPaid ? (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => {
-                                setPayTarget(p);
-                                setPayMethod("cash");
-                                setPayDate(todayJakartaIso());
-                              }}
-                            >
-                              <CheckCircle2
-                                className="size-4"
-                                aria-hidden
-                              />{" "}
-                              Tandai Lunas
-                            </Button>
+                            <div className="flex flex-wrap justify-end gap-1">
+                              {canEdit ? (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => setReviseId(p.id)}
+                                >
+                                  <Pencil className="size-4" aria-hidden />{" "}
+                                  Revisi Nota
+                                </Button>
+                              ) : null}
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  setPayTarget(p);
+                                  setPayMethod("cash");
+                                  setPayDate(todayJakartaIso());
+                                }}
+                              >
+                                <CheckCircle2
+                                  className="size-4"
+                                  aria-hidden
+                                />{" "}
+                                Tandai Lunas
+                              </Button>
+                            </div>
                           ) : (
                             <span className="text-xs italic text-neutral-400">
                               Manager+ only
@@ -575,6 +610,16 @@ export function TopTrackerView() {
           )}
         </CardContent>
       </Card>
+
+      <PurchaseOrderEditModal
+        open={reviseId !== null}
+        purchaseId={reviseId}
+        onClose={() => setReviseId(null)}
+        onSaved={() => {
+          setReviseId(null);
+          refresh();
+        }}
+      />
 
       {/* Sesi AE-199 — koreksi metode pembayaran hutang yang sudah lunas.
           Metode menentukan akun kas/bank yang dikredit, jadi jurnalnya
