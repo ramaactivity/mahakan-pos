@@ -297,13 +297,14 @@ export async function runCashlessSettlementJob(): Promise<CronJobResult> {
      * WIB bisa terlewat (GitHub Actions delay/outage; getJobForCurrentHour
      * hour-exact) → tanpa lookback, settlement hari itu TIDAK PERNAH dibuat
      * dan piutang cashless menumpuk diam-diam. Idempoten: hari yang sudah
-     * punya settlement di-skip (hasSettlementForDay + unique index). */
+     * punya settlement di-skip (cek rentang + unique index). */
     /* Sesi AE-250 — lookback dilebarkan ke 14 hari & job ini kini jalan di
      * SETIAP run cron (route.ts), bukan cuma slot 01 WIB. Run GitHub Actions
      * sering molor 1-3 jam (01:05 → 02:02/03:35/00:08) sehingga slot jam
      * persis terlewat berhari-hari: 28 Sep–3 Okt 2026 tidak ada settlement
      * sama sekali. Hari yang sudah punya baris (termasuk yang dihapus soft)
-     * tetap di-skip oleh hasSettlementForDay. */
+     * tetap di-skip; kalau angkanya beda karena koreksi POS menyusul,
+     * settlement-nya disesuaikan (sesi AE-270). */
     const fDate = new Date(`${yesterday}T00:00:00Z`);
     fDate.setUTCDate(fDate.getUTCDate() - 13);
     const fromDate = fDate.toISOString().slice(0, 10);
@@ -346,7 +347,12 @@ export async function runCashlessSettlementJob(): Promise<CronJobResult> {
           to: yesterday,
         });
         /* notifSent dipakai sebagai counter "settlement dibuat" untuk log. */
-        result.notifSent += gen.created.length;
+        result.notifSent += gen.created.length + gen.resynced.length;
+        for (const a of gen.attention) {
+          console.warn(
+            `[settlement] ${a.channel} ${a.date}: settlement ${a.settlement} vs POS ${a.pos} — ${a.reason}`,
+          );
+        }
       } catch (e) {
         result.errors.push(
           `outlet ${outlet.id}: ${e instanceof Error ? e.message : String(e)}`,

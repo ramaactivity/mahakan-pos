@@ -730,6 +730,7 @@ function classifyCashFlowSourceTypeImpl(
     case "pos_compliment":
     case "pos_daily_compliment":
     case "pos_daily_sales_void":
+    case "aggregator_settlement_void":
     case "opname_adjustment":
     case "period_close":
     case "period_reopen":

@@ -17,9 +17,10 @@
  */
 
 import type { AggregatedItem } from "./mapping/categoryMapper";
-import type {
-  PosSaleInput,
-  SplitPaymentRow,
+import {
+  PAYMENT_METHOD_TO_ACCOUNT,
+  type PosSaleInput,
+  type SplitPaymentRow,
 } from "./mapping/posSale";
 import type { PosComplimentInput } from "./mapping/posCompliment";
 
@@ -207,4 +208,29 @@ export function isDailyJournalDate(
 ): boolean {
   if (!since) return false;
   return entryDate >= since;
+}
+
+/**
+ * Sesi AE-270 — apakah pembagian metode bayar di jurnal yang sudah terposting
+ * masih sama dengan transaksi POS-nya?
+ *
+ * Koreksi metode bayar (Tunai → QRIS) tidak mengubah jumlah transaksi, total,
+ * diskon, maupun HPP, jadi perbandingan snapshot saja menganggap harinya tidak
+ * berubah dan jurnalnya basi selamanya. Terjadi 7 Des 2026: dua koreksi
+ * disetujui berselang 7 detik, yang kedua (Rp 73.000) tidak pernah masuk buku.
+ *
+ * `postedByAccount` = debit bersih per kode akun di jurnal hari itu.
+ */
+export function paymentsMatchPosted(
+  payments: DailyPaymentTotal[],
+  postedByAccount: ReadonlyMap<string, number>,
+): boolean {
+  const expected = new Map<string, number>();
+  for (const p of payments) {
+    const code = PAYMENT_METHOD_TO_ACCOUNT[p.paymentMethod];
+    expected.set(code, (expected.get(code) ?? 0) + p.amount);
+  }
+  return Object.values(PAYMENT_METHOD_TO_ACCOUNT).every(
+    (code) => (expected.get(code) ?? 0) === (postedByAccount.get(code) ?? 0),
+  );
 }

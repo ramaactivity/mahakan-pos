@@ -17,6 +17,7 @@ import {
   Skeleton,
   toast,
 } from "@/components/ui";
+import { SETTLEMENT_CHANNEL_LABEL } from "@/features/accounting/mapping/aggregatorSettlement";
 import { fetchAggregatorSettlementDetail } from "@/features/finance/actions";
 import { formatRupiah } from "@/lib/format";
 import { jakartaDateOf } from "@/lib/tz";
@@ -37,13 +38,7 @@ import { cn } from "@/lib/utils";
  * source CSV / aggregator app untuk lihat detail."
  */
 
-const CHANNEL_LABEL: Record<string, string> = {
-  gofood: "GoFood",
-  grabfood: "GrabFood",
-  shopeefood: "ShopeeFood",
-  qris: "QRIS",
-  edc_bca: "EDC BCA",
-};
+const CHANNEL_LABEL: Record<string, string> = SETTLEMENT_CHANNEL_LABEL;
 
 interface LineItem {
   date: string;

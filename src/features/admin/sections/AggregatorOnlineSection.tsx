@@ -86,6 +86,15 @@ function formatRupiahShort(n: number): string {
 }
 import { AggregatorSettlementDetailModal } from "./aggregator-online/AggregatorSettlementDetailModal";
 import { AggregatorImportWizardModal } from "./aggregator-online/AggregatorImportWizardModal";
+import {
+  OffPosCashlessCard,
+  useOffPosCashless,
+} from "./aggregator-online/OffPosCashlessCard";
+import { OFF_POS_CHANNELS } from "./aggregator-online/OffPosCashlessModal";
+import type { OffPosCashlessInput } from "@/features/finance/off-pos-cashless-actions";
+import type { GenerateCashlessResult } from "@/features/finance/types";
+
+type OffPosChannel = OffPosCashlessInput["channel"];
 import { addDaysJakarta, todayJakarta } from "@/lib/tz";
 
 /**
@@ -115,7 +124,11 @@ type AggregatorChannel =
   | "grabfood"
   | "shopeefood"
   | "qris"
-  | "edc_bca";
+  | "edc_bca"
+  | "edc_bni"
+  | "edc_bri"
+  | "edc_mandiri"
+  | "edc_other";
 type TabKey = "summary" | AggregatorChannel;
 
 const CHANNEL_META: Record<
@@ -152,16 +165,44 @@ const CHANNEL_META: Record<
     accent: "text-info-700",
     bgAccent: "bg-info-50",
   },
+  edc_bni: {
+    label: "EDC BNI",
+    Icon: CreditCard,
+    accent: "text-info-700",
+    bgAccent: "bg-info-50",
+  },
+  edc_bri: {
+    label: "EDC BRI",
+    Icon: CreditCard,
+    accent: "text-info-700",
+    bgAccent: "bg-info-50",
+  },
+  edc_mandiri: {
+    label: "EDC Mandiri",
+    Icon: CreditCard,
+    accent: "text-info-700",
+    bgAccent: "bg-info-50",
+  },
+  edc_other: {
+    label: "EDC Lainnya",
+    Icon: CreditCard,
+    accent: "text-info-700",
+    bgAccent: "bg-info-50",
+  },
 };
 
-const TABS: Array<{ key: TabKey; label: string; Icon: typeof Bike }> = [
-  { key: "summary", label: "Ringkasan", Icon: TrendingUp },
-  { key: "gofood", label: "GoFood", Icon: Bike },
-  { key: "grabfood", label: "GrabFood", Icon: ShoppingBag },
-  { key: "shopeefood", label: "ShopeeFood", Icon: ShoppingBag },
-  { key: "qris", label: "QRIS", Icon: QrCode },
-  { key: "edc_bca", label: "EDC BCA", Icon: CreditCard },
+const CHANNELS = Object.keys(CHANNEL_META) as AggregatorChannel[];
+/** Selalu tampil. Mesin EDC lain baru muncul kalau ada isinya di periode itu
+ * (sesi AE-270) — dulu uangnya ikut di total tapi channel-nya tidak terlihat. */
+const ALWAYS_SHOWN: AggregatorChannel[] = [
+  "gofood",
+  "grabfood",
+  "shopeefood",
+  "qris",
+  "edc_bca",
 ];
+const isOffPosChannel = (c: TabKey): c is OffPosChannel =>
+  (OFF_POS_CHANNELS as string[]).includes(c);
 
 /* Sesi AE-191 — rentang default ikut kalender WIB, bukan UTC. */
 function defaultRange(): { from: string; to: string } {
@@ -181,6 +222,10 @@ export function AggregatorOnlineSection() {
   const [wizardOpen, setWizardOpen] = useState(false);
   /* Sesi AE-165 — auto-generate QRIS/EDC dari POS + config MDR. */
   const [generating, setGenerating] = useState(false);
+  /* Sesi AE-270 — settlement yang beda dengan POS dan perlu tangan manusia. */
+  const [attention, setAttention] = useState<
+    GenerateCashlessResult["attention"]
+  >([]);
   const [mdrOpen, setMdrOpen] = useState(false);
   /* Sesi AE-219 — alat pindah rekening jurnal settlement. */
   const [reclassOpen, setReclassOpen] = useState(false);
@@ -197,13 +242,17 @@ export function AggregatorOnlineSection() {
       toast.error(res.error.message);
       return;
     }
-    const n = res.data.created.length;
-    if (n === 0) {
-      toast.success(
-        "Tidak ada settlement baru — semua hari di periode ini sudah ter-cover (atau belum ada transaksi QRIS/EDC).",
-      );
-    } else {
-      toast.success(`${n} settlement QRIS/EDC dibuat dari POS 🎉`);
+    const { created, resynced } = res.data;
+    setAttention(res.data.attention);
+    const done = [
+      created.length > 0 ? `${created.length} settlement baru dibuat` : null,
+      resynced.length > 0
+        ? `${resynced.length} settlement disamakan dengan koreksi POS`
+        : null,
+    ].filter(Boolean);
+    if (done.length > 0) toast.success(`${done.join(", ")}.`);
+    else if (res.data.attention.length === 0) {
+      toast.success("Tidak ada yang baru. Semua hari di periode ini sudah tercatat.");
     }
     void queryClient.invalidateQueries({
       queryKey: ["admin", "aggregator-online"],
@@ -225,6 +274,10 @@ export function AggregatorOnlineSection() {
   });
 
   const allRows = listQuery.data ?? [];
+  const offPosQ = useOffPosCashless(range);
+  const offPosTotal = (offPosQ.data ?? [])
+    .filter((r) => tab === "summary" || r.income.cashlessChannel === tab)
+    .reduce((s, r) => s + r.income.amount, 0);
   const channelRows = useMemo(() => {
     if (tab === "summary") return allRows;
     return allRows.filter((r) => r.channel === tab);
@@ -281,16 +334,12 @@ export function AggregatorOnlineSection() {
 
   // Per-channel breakdown for ringkasan
   const perChannel = useMemo(() => {
-    const result: Record<
+    const result = Object.fromEntries(
+      CHANNELS.map((c) => [c, { gross: 0, fee: 0, net: 0, count: 0 }]),
+    ) as Record<
       AggregatorChannel,
       { gross: number; fee: number; net: number; count: number }
-    > = {
-      gofood: { gross: 0, fee: 0, net: 0, count: 0 },
-      grabfood: { gross: 0, fee: 0, net: 0, count: 0 },
-      shopeefood: { gross: 0, fee: 0, net: 0, count: 0 },
-      qris: { gross: 0, fee: 0, net: 0, count: 0 },
-      edc_bca: { gross: 0, fee: 0, net: 0, count: 0 },
-    };
+    >;
     for (const r of allRows) {
       const c = r.channel as AggregatorChannel;
       if (!result[c]) continue;
@@ -301,6 +350,23 @@ export function AggregatorOnlineSection() {
     }
     return result;
   }, [allRows]);
+
+  /* Tab yang sedang dibuka tidak boleh hilang saat periodenya diganti. */
+  const shownChannels = CHANNELS.filter(
+    (c) =>
+      ALWAYS_SHOWN.includes(c) ||
+      c === tab ||
+      perChannel[c].count > 0 ||
+      (offPosQ.data ?? []).some((r) => r.income.cashlessChannel === c),
+  );
+  const tabs: Array<{ key: TabKey; label: string; Icon: typeof Bike }> = [
+    { key: "summary", label: "Ringkasan", Icon: TrendingUp },
+    ...shownChannels.map((c) => ({
+      key: c,
+      label: CHANNEL_META[c].label,
+      Icon: CHANNEL_META[c].Icon,
+    })),
+  ];
 
   // Trend data: gross per period (date), grouped by channel for summary, flat per current channel
   const trendData = useMemo(() => {
@@ -375,12 +441,11 @@ export function AggregatorOnlineSection() {
             Laporan Online & Cashless
           </h1>
           <p className="mt-0.5 max-w-3xl text-sm text-neutral-700">
-            Aggregator (GoFood/GrabFood/ShopeeFood) lewat Import CSV. QRIS &
-            EDC BCA otomatis dari POS — klik <b>Generate dari POS</b> (atau
-            jalan otomatis tiap hari). CSV jadi opsional buat cocokin bank.
+            QRIS dan semua mesin EDC diambil otomatis dari POS setiap hari.
+            GoFood, GrabFood, dan ShopeeFood lewat Import CSV.
           </p>
         </div>
-        <div className="flex shrink-0 flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
             size="sm"
@@ -414,6 +479,30 @@ export function AggregatorOnlineSection() {
         </div>
       </div>
 
+      {attention.length > 0 ? (
+        <div
+          role="status"
+          className="rounded-lg border border-warning-500/50 bg-warning-100/40 p-3 text-sm"
+        >
+          <p className="font-medium text-neutral-900">
+            {attention.length} settlement beda dengan POS dan perlu dicek
+          </p>
+          <ul className="mt-1.5 space-y-1 text-xs leading-relaxed text-neutral-700">
+            {attention.map((a) => (
+              <li key={`${a.channel}-${a.date}`}>
+                <b>
+                  {CHANNEL_META[a.channel as AggregatorChannel]?.label ??
+                    a.channel}{" "}
+                  {formatIndonesianDate(a.date)}
+                </b>
+                : tercatat {formatRupiah(a.settlement)}, di POS{" "}
+                {formatRupiah(a.pos)}. Tidak diubah otomatis karena {a.reason}.
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       {/* Date range filter */}
       <Card>
         <CardContent className="flex flex-wrap items-end gap-3 p-4">
@@ -445,7 +534,7 @@ export function AggregatorOnlineSection() {
         aria-label="Channel"
         className="flex gap-1 overflow-x-auto border-b border-neutral-200"
       >
-        {TABS.map((t) => {
+        {tabs.map((t) => {
           const active = tab === t.key;
           const Icon = t.Icon;
           return (
@@ -486,7 +575,7 @@ export function AggregatorOnlineSection() {
       ) : null}
 
       {/* KPI cards */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <KpiCard
           label="Gross"
           value={formatRupiah(totals.gross)}
@@ -504,6 +593,11 @@ export function AggregatorOnlineSection() {
         <KpiCard
           label="Net Diterima"
           value={formatRupiah(totals.net)}
+          sub={
+            offPosTotal > 0
+              ? `belum termasuk ${formatRupiah(offPosTotal)} di luar POS`
+              : undefined
+          }
           loading={listQuery.isLoading}
           accent="success"
           Icon={TrendingUp}
@@ -516,6 +610,13 @@ export function AggregatorOnlineSection() {
         />
       </div>
 
+      {tab === "summary" || isOffPosChannel(tab) ? (
+        <OffPosCashlessCard
+          range={range}
+          channel={tab === "summary" ? null : tab}
+        />
+      ) : null}
+
       {/* Per-channel comparison cards (ringkasan only) */}
       {tab === "summary" ? (
         <Card>
@@ -524,7 +625,7 @@ export function AggregatorOnlineSection() {
               Per Channel
             </h2>
             <div className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-5">
-              {(Object.keys(CHANNEL_META) as AggregatorChannel[]).map((c) => {
+              {shownChannels.map((c) => {
                 const meta = CHANNEL_META[c];
                 const Icon = meta.Icon;
                 const stats = perChannel[c];
@@ -1043,7 +1144,7 @@ function KpiCard({
           {loading ? (
             <Skeleton className="mt-1 h-7 w-24" />
           ) : (
-            <p className={cn("mt-1 truncate text-xl font-bold font-mono", accentClass)}>
+            <p className={cn("mt-1 whitespace-nowrap text-base font-bold tabular-nums sm:text-xl", accentClass)}>
               {value}
             </p>
           )}

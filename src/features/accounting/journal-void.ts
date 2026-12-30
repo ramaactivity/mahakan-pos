@@ -30,7 +30,9 @@ export type PairVoidSourceType =
   /* Sesi AE-210 — koreksi rekening/metode pembayaran gaji. Rekening
    * menentukan akun bank mana yang dikredit, jadi jurnalnya tidak bisa
    * sekadar di-update — wajib dibalik lalu diposting ulang. */
-  | "payroll_paid";
+  | "payroll_paid"
+  /* Sesi AE-270 — settlement otomatis mengikuti koreksi POS yang menyusul. */
+  | "aggregator_settlement";
 
 export type PairVoidCounterType =
   | "expense_void"
@@ -38,7 +40,8 @@ export type PairVoidCounterType =
   | "purchase_create_void"
   | "pos_daily_sales_void"
   | "purchase_pay_reversal"
-  | "payroll_paid_reversal";
+  | "payroll_paid_reversal"
+  | "aggregator_settlement_void";
 
 export async function pairVoidJournalForSource(args: {
   outletId: string;

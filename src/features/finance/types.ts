@@ -160,6 +160,16 @@ export type GenerateCashlessResult = {
     fee: number;
     net: number;
   }>;
+  /** Sesi AE-270 — settlement yang disesuaikan karena koreksi POS menyusul. */
+  resynced: Array<{ channel: string; date: string; from: number; to: number }>;
+  /** Beda dengan POS tapi tidak boleh diubah otomatis (alasannya disebut). */
+  attention: Array<{
+    channel: string;
+    date: string;
+    settlement: number;
+    pos: number;
+    reason: string;
+  }>;
   skipped: number;
   daysScanned: number;
 };

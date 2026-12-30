@@ -19,7 +19,12 @@ import "server-only";
 
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { journalEntries, posDailyJournals } from "@/db/schema";
+import {
+  chartOfAccounts,
+  journalEntries,
+  journalLines,
+  posDailyJournals,
+} from "@/db/schema";
 import { recordJournal } from "./posting";
 import { getDailyJournalSince, isAutoJournalEnabled } from "./flag";
 import { pairVoidJournalForSource } from "./journal-void";
@@ -31,6 +36,7 @@ import {
   describeDailyCompliment,
   describeDailySales,
   isDailyJournalDate,
+  paymentsMatchPosted,
   toDailyComplimentInput,
   toDailySaleInput,
   totalCogsOf,
@@ -122,7 +128,13 @@ async function syncSalesBatch(args: PostDailyArgs): Promise<DailyPostOutcome> {
   }
 
   const existing = await findActiveEntry(args.outletId, "pos_daily_sales", batch.id);
-  if (existing && !snapshotChanged(batch, snapshot)) return "unchanged";
+  if (
+    existing &&
+    !snapshotChanged(batch, snapshot) &&
+    paymentsMatchPosted(agg.payments, await postedByAccount(existing))
+  ) {
+    return "unchanged";
+  }
 
   const recomputed = Boolean(existing);
   if (existing) {
@@ -382,6 +394,20 @@ async function findActiveEntry(
     )
     .limit(1);
   return row?.id ?? null;
+}
+
+/** Debit bersih per kode akun pada satu jurnal. */
+async function postedByAccount(entryId: string): Promise<Map<string, number>> {
+  const rows = await db
+    .select({
+      code: chartOfAccounts.code,
+      amount: sql<number>`sum(${journalLines.debit} - ${journalLines.credit})::bigint`,
+    })
+    .from(journalLines)
+    .innerJoin(chartOfAccounts, eq(chartOfAccounts.id, journalLines.accountId))
+    .where(eq(journalLines.entryId, entryId))
+    .groupBy(chartOfAccounts.code);
+  return new Map(rows.map((r) => [r.code, Number(r.amount)]));
 }
 
 async function voidIfPosted(

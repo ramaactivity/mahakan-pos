@@ -176,6 +176,22 @@ export const incomes = pgTable(
      * karena uangnya tidak masuk ke laci. NULL = baris lama = 'pos'. */
     entryOrigin: text("entry_origin", { enum: ["pos", "backoffice"] }),
 
+    /** Sesi AE-270 — penjualan QRIS/EDC yang uangnya masuk bank tapi
+     * transaksinya tidak pernah diinput di POS. NULL = pemasukan biasa.
+     * SENGAJA bukan baris aggregator_settlements: settlement membersihkan
+     * piutang dari penjualan POS, sedangkan di sini penjualannya sendiri yang
+     * belum tercatat, jadi yang dibutuhkan jurnal Dr Bank / Cr Pendapatan. */
+    cashlessChannel: text("cashless_channel", {
+      enum: [
+        "qris",
+        "edc_bca",
+        "edc_bni",
+        "edc_bri",
+        "edc_mandiri",
+        "edc_other",
+      ],
+    }),
+
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

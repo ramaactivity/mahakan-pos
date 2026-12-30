@@ -341,6 +341,9 @@ export const journalEntries = pgTable(
         /* Sesi AE-246 — revisi settlement per hari. */
         "settlement_revision",
         "settlement_revision_reversal",
+        /* Sesi AE-270 — pembalik jurnal settlement otomatis saat koreksi POS
+         * masuk belakangan; selalu berpasangan dan berstatus 'reversed'. */
+        "aggregator_settlement_void",
       ],
     }).notNull(),
 

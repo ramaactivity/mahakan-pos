@@ -98,6 +98,26 @@ export async function isAccountingPeriodLocked(
   return row?.status === "locked";
 }
 
+/** Sesi AE-270 — periode masih boleh diubah (bukan 'closed' maupun 'locked'). */
+export async function isAccountingPeriodOpen(
+  outletId: string,
+  entryDateIso: string,
+): Promise<boolean> {
+  const { year, month } = jakartaYearMonthFromIso(entryDateIso);
+  const [row] = await db
+    .select({ status: accountingPeriods.status })
+    .from(accountingPeriods)
+    .where(
+      and(
+        eq(accountingPeriods.outletId, outletId),
+        eq(accountingPeriods.periodYear, year),
+        eq(accountingPeriods.periodMonth, month),
+      ),
+    )
+    .limit(1);
+  return !row || row.status === "open";
+}
+
 function pad4(n: number): string {
   return String(n).padStart(4, "0");
 }

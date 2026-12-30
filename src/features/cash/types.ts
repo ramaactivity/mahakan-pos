@@ -70,6 +70,8 @@ export interface CreateIncomeInput {
   accountId?: string | null;
   /** Sesi AE-227 — pasangan `CreateExpenseInput.entryOrigin`. */
   entryOrigin?: CashEntryOrigin;
+  /** Sesi AE-270 — diisi kalau ini penjualan QRIS/EDC di luar POS. */
+  cashlessChannel?: Income["cashlessChannel"];
 }
 
 export interface DailyCashSummary {

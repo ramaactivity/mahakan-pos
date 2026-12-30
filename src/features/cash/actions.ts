@@ -34,6 +34,8 @@ import {
   type Paginated,
 } from "./types";
 import { BACKOFFICE_ORIGIN, POS_ORIGIN } from "./drawer-origin";
+import { isAccountingPeriodOpen } from "@/features/accounting/posting";
+import type { Role } from "@/lib/auth/rbac";
 
 const isoDateSchema = z
   .string()
@@ -79,6 +81,8 @@ const createIncomeSchema = z.object({
   accountId: z.uuid().nullable().optional(),
   /* Sesi AE-227 — lihat createExpenseSchema. */
   entryOrigin: z.enum(["pos", "backoffice"]).optional(),
+  /* Sesi AE-270 — penjualan QRIS/EDC di luar POS. */
+  cashlessChannel: z.enum(incomes.cashlessChannel.enumValues).optional(),
 });
 
 async function requireSession() {
@@ -154,6 +158,52 @@ async function assertNotBlockedByClosedShift(args: {
 }
 
 // ---------- Reads ----------
+
+/**
+ * Sesi AE-270 — bolehkah pemasukan ini diubah/dihapus untuk `targetDate`?
+ *
+ * Kunci "shift sudah ditutup" melindungi hitungan laci kasir. Pemasukan yang
+ * dicatat dari dashboard tidak pernah masuk laci (AE-227), jadi kunci itu cuma
+ * membuat salah ketik di tanggal lampau mustahil diperbaiki. Penggantinya:
+ * batas 24 jam per peran, plus periode akuntansi yang masih terbuka.
+ */
+async function assertIncomeEditable(args: {
+  income: Pick<Income, "id" | "entryOrigin" | "createdAt">;
+  targetDate: string;
+  outletId: string;
+  userId: string;
+  userRole: Role;
+}): Promise<ApiResult<null>> {
+  if (args.income.entryOrigin !== BACKOFFICE_ORIGIN) {
+    return assertNotBlockedByClosedShift({
+      outletId: args.outletId,
+      targetDate: args.targetDate,
+      entityLabel: "pemasukan",
+      userId: args.userId,
+      userRole: args.userRole,
+      entityType: "income",
+      entityId: args.income.id,
+    });
+  }
+  const within24h =
+    Date.now() - args.income.createdAt.getTime() <= 24 * 60 * 60 * 1000;
+  if (
+    !hasPermission(args.userRole, "income.update_anytime") &&
+    !(within24h && hasPermission(args.userRole, "income.update_within_24h"))
+  ) {
+    return fail(
+      "FORBIDDEN",
+      "Pemasukan yang sudah lewat 24 jam hanya bisa diubah atau dihapus Owner",
+    );
+  }
+  if (!(await isAccountingPeriodOpen(args.outletId, args.targetDate))) {
+    return fail(
+      "PERIOD_CLOSED",
+      `Pembukuan bulan ${args.targetDate.slice(5, 7)}/${args.targetDate.slice(0, 4)} sudah ditutup. Buka dulu di Akuntansi → Periode.`,
+    );
+  }
+  return ok(null);
+}
 
 export async function listExpenses(
   opts: ListExpensesOptions = {},
@@ -326,6 +376,7 @@ export async function createIncome(
       paymentMethod: v.paymentMethod,
       bankAccountId: v.bankAccountId ?? null,
       accountId: v.accountId ?? null,
+      cashlessChannel: v.cashlessChannel ?? null,
       /* Sesi AE-227 — sama dengan createExpense. */
       entryOrigin: v.entryOrigin === POS_ORIGIN ? POS_ORIGIN : BACKOFFICE_ORIGIN,
       createdBy: session.user.id,
@@ -914,31 +965,20 @@ export async function updateIncome(
   }
   const v = parsed.data;
 
-  /* Lock window check — current date + new date (kalau di-ubah). Sama
-   * pattern dengan updateExpense supaya tidak bisa "geser" income keluar
-   * shift closed lalu edit. */
-  const checkDate = v.incomeDate ?? current.incomeDate;
-  const lockCheck = await assertNotBlockedByClosedShift({
-    outletId: session.user.outletId,
-    targetDate: checkDate,
-    entityLabel: "pemasukan",
-    userId: session.user.id,
-    userRole: session.user.role,
-    entityType: "income",
-    entityId: id,
-  });
-  if (!lockCheck.success) return lockCheck;
-  if (v.incomeDate && v.incomeDate !== current.incomeDate) {
-    const originalCheck = await assertNotBlockedByClosedShift({
+  /* Lock check — tanggal lama + tanggal baru (kalau di-ubah), supaya tidak
+   * bisa "geser" income keluar shift closed lalu edit. */
+  for (const targetDate of new Set([
+    current.incomeDate,
+    v.incomeDate ?? current.incomeDate,
+  ])) {
+    const lockCheck = await assertIncomeEditable({
+      income: current,
+      targetDate,
       outletId: session.user.outletId,
-      targetDate: current.incomeDate,
-      entityLabel: "pemasukan",
       userId: session.user.id,
       userRole: session.user.role,
-      entityType: "income",
-      entityId: id,
     });
-    if (!originalCheck.success) return originalCheck;
+    if (!lockCheck.success) return lockCheck;
   }
 
   const updates: Partial<typeof incomes.$inferInsert> = {
@@ -1057,6 +1097,8 @@ export async function deleteIncome(
       description: incomes.description,
       amount: incomes.amount,
       incomeDate: incomes.incomeDate,
+      entryOrigin: incomes.entryOrigin,
+      createdAt: incomes.createdAt,
     })
     .from(incomes)
     .where(
@@ -1069,14 +1111,12 @@ export async function deleteIncome(
     .limit(1);
   if (!current) return fail("NOT_FOUND", "Pemasukan tidak ditemukan");
 
-  const lockCheck = await assertNotBlockedByClosedShift({
-    outletId: session.user.outletId,
+  const lockCheck = await assertIncomeEditable({
+    income: current,
     targetDate: current.incomeDate,
-    entityLabel: "pemasukan",
+    outletId: session.user.outletId,
     userId: session.user.id,
     userRole: session.user.role,
-    entityType: "income",
-    entityId: id,
   });
   if (!lockCheck.success) return lockCheck;
 

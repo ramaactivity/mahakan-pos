@@ -189,6 +189,7 @@ export const AUDIT_EVENT_TYPES = [
   "attendance.manual_backfill",
   /* Sesi AE-165 — auto-settlement QRIS/EDC dari POS + config MDR. */
   "aggregator_settlement.auto_generate",
+  "aggregator_settlement.resync",
   "outlet.cashless_mdr.update",
   /* Sesi AE-167 — kas awal standar + koreksi kas awal shift. */
   "outlet.standard_opening_cash.update",

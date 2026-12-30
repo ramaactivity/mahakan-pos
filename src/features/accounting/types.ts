@@ -39,6 +39,7 @@ export type JournalSourceType =
   | "pos_daily_sales"
   | "pos_daily_compliment"
   | "pos_daily_sales_void"
+  | "aggregator_settlement_void"
   | "purchase_create"
   /* Sesi AE-188 — pembalik jurnal GR saat PO diedit (alur harga Rp 0 dulu
    * supaya PIC Operasional bisa proses GR, harga diisi saat nota datang). */

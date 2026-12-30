@@ -600,6 +600,7 @@ export function classifyCashFlowSourceType(
     /* Sesi AE-193 — pembalik batch harian saat dihitung ulang. Selalu
      * berakhir status 'reversed' berpasangan, jadi tak pernah ikut laporan. */
     case "pos_daily_sales_void":
+    case "aggregator_settlement_void":
     case "opname_adjustment": // no cash movement
     case "period_close":
     case "period_reopen":

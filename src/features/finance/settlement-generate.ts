@@ -14,17 +14,30 @@ import "server-only";
  * createAggregatorSettlement). Hook no-op kalau auto-journal outlet OFF.
  */
 
-import { and, eq, gte, lte } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { isAutoMdrEnabled, settlementFee } from "./mdr-pure";
-import { aggregatorSettlements, chartOfAccounts, outlets } from "@/db/schema";
+import {
+  aggregatorSettlements,
+  chartOfAccounts,
+  journalEntries,
+  journalLines,
+  outlets,
+  settlementRevisions,
+  splitPayments,
+  transactions,
+} from "@/db/schema";
 import { logAudit } from "@/lib/audit/logger";
 import { jakartaDateOf } from "@/lib/tz";
 import {
   resolveSettlementBankCode,
   type AggregatorChannel,
 } from "@/features/accounting/mapping/aggregatorSettlement";
-import { getPosCashlessGrossByDay, hasSettlementForDay } from "./queries";
+import { pairVoidJournalForSource } from "@/features/accounting/journal-void";
+import { isAccountingPeriodOpen } from "@/features/accounting/posting";
+import { wibDayRangeUtc } from "@/lib/date";
+import { getPosCashlessGrossByDay } from "./queries";
+import { decideSettlementResync } from "./settlement-resync-pure";
 import type { PosCashlessGross } from "./queries";
 import type {
   AggregatorSettlement,
@@ -37,6 +50,7 @@ const CHANNEL_LABEL: Record<string, string> = {
   edc_bca: "EDC BCA",
   edc_bni: "EDC BNI",
   edc_bri: "EDC BRI",
+  edc_mandiri: "EDC Mandiri",
   edc_other: "EDC Kartu Lainnya",
 };
 
@@ -169,11 +183,152 @@ export async function fireSettlementJournalHook(
   );
 }
 
-/* Dipakai agar import `and/gte/lte` tidak unused — reserved untuk filter masa
- * depan; saat ini dedup via hasSettlementForDay. */
-void and;
-void gte;
-void lte;
+type PosCashlessChannel = GenerateCashlessResult["created"][number]["channel"];
+
+const CHANNEL_TO_METHOD = {
+  qris: "qris",
+  edc_bca: "card_bca",
+  edc_bni: "card_bni",
+  edc_bri: "card_bri",
+  edc_mandiri: "card_mandiri",
+  edc_other: "card_other",
+} as const satisfies Record<PosCashlessChannel, string>;
+
+/**
+ * Sesi AE-270 — samakan settlement otomatis dengan POS setelah ada koreksi
+ * yang menyusul. Aturannya di `settlement-resync-pure.ts`.
+ *
+ * Urutannya disengaja: balik jurnal lama → posting jurnal baru → baru ubah
+ * barisnya. Kalau putus sebelum baris diubah, selisihnya masih terlihat dan
+ * run berikutnya melaporkannya.
+ */
+async function reconcileAutoSettlement(args: {
+  row: AggregatorSettlement;
+  channel: PosCashlessChannel;
+  posGross: number;
+  fee: number;
+  actorId: string;
+}): Promise<
+  | { action: "none" }
+  | { action: "resync" }
+  | { action: "attention"; reason: string }
+> {
+  const { row, posGross, fee } = args;
+  if (row.source !== "auto_pos" || row.grossAmount === posGross) {
+    return { action: "none" };
+  }
+  const { outletId } = row;
+  const date = row.periodFrom;
+  const method = CHANNEL_TO_METHOD[args.channel];
+  const day = wibDayRangeUtc(date);
+
+  const bankLines = await db
+    .select({ code: chartOfAccounts.code })
+    .from(journalEntries)
+    .innerJoin(journalLines, eq(journalLines.entryId, journalEntries.id))
+    .innerJoin(chartOfAccounts, eq(chartOfAccounts.id, journalLines.accountId))
+    .where(
+      and(
+        eq(journalEntries.outletId, outletId),
+        eq(journalEntries.sourceType, "aggregator_settlement"),
+        eq(journalEntries.sourceId, row.id),
+        eq(journalEntries.status, "posted"),
+        sql`${journalLines.debit} > 0`,
+        sql`${chartOfAccounts.code} like '11%'`,
+      ),
+    );
+  const [revision] = await db
+    .select({ id: settlementRevisions.id })
+    .from(settlementRevisions)
+    .where(
+      and(
+        eq(settlementRevisions.settlementId, row.id),
+        eq(settlementRevisions.status, "posted"),
+      ),
+    )
+    .limit(1);
+  const [reclass] = await db
+    .select({ id: journalEntries.id })
+    .from(journalEntries)
+    .where(
+      and(
+        eq(journalEntries.outletId, outletId),
+        eq(journalEntries.sourceType, "settlement_reclass"),
+        eq(journalEntries.status, "posted"),
+        sql`${journalEntries.metadata} -> 'settlement_reclass' ->> 'channel' = ${row.channel}`,
+        sql`${journalEntries.metadata} -> 'settlement_reclass' ->> 'month' = ${date.slice(0, 7)}`,
+      ),
+    )
+    .limit(1);
+  const [partialRefund] = await db
+    .select({ id: transactions.id })
+    .from(transactions)
+    .leftJoin(splitPayments, eq(splitPayments.transactionId, transactions.id))
+    .where(
+      and(
+        eq(transactions.outletId, outletId),
+        eq(transactions.status, "partially_refunded"),
+        gte(transactions.createdAt, new Date(day.from)),
+        lte(transactions.createdAt, new Date(day.to)),
+        sql`(${transactions.paymentMethod} = ${method} or ${splitPayments.paymentMethod} = ${method})`,
+      ),
+    )
+    .limit(1);
+
+  const updated: AggregatorSettlement = {
+    ...row,
+    grossAmount: posGross,
+    feeAmount: fee,
+    netAmount: posGross - fee,
+  };
+  const journalArgs = await resolveSettlementJournalArgs(
+    updated,
+    args.actorId,
+    outletId,
+  );
+  const decision = decideSettlementResync({
+    source: row.source,
+    singleDay: row.periodFrom === row.periodTo,
+    settlementGross: row.grossAmount,
+    posGross,
+    hasPostedJournal: bankLines.length > 0,
+    hasActiveRevision: Boolean(revision),
+    reclassed: Boolean(reclass),
+    hasPartialRefund: Boolean(partialRefund),
+    periodOpen: await isAccountingPeriodOpen(outletId, journalArgs.entryDate),
+  });
+  if (decision.action !== "resync") return decision;
+
+  await pairVoidJournalForSource({
+    outletId,
+    sourceType: "aggregator_settlement",
+    voidSourceType: "aggregator_settlement_void",
+    sourceId: row.id,
+    actorId: args.actorId,
+    reason: "Transaksi POS hari itu dikoreksi — settlement disesuaikan",
+  });
+  if (posGross > 0) {
+    const { postJournalForAggregatorSettlement } = await import(
+      "@/features/accounting/hooks"
+    );
+    await postJournalForAggregatorSettlement({
+      ...journalArgs,
+      /* Rekeningnya tetap yang dipakai jurnal lama: pengaturan channel bisa
+       * sudah berubah, dan yang dibetulkan di sini cuma nominalnya. */
+      bankAccountCode: bankLines[0]?.code ?? journalArgs.bankAccountCode,
+    });
+  }
+  await db
+    .update(aggregatorSettlements)
+    .set({
+      grossAmount: updated.grossAmount,
+      feeAmount: updated.feeAmount,
+      netAmount: updated.netAmount,
+      updatedAt: new Date(),
+    })
+    .where(eq(aggregatorSettlements.id, row.id));
+  return decision;
+}
 
 /**
  * Core (no-session) — generate settlement QRIS & EDC BCA harian dari POS untuk
@@ -182,7 +337,8 @@ void lte;
  * Net = gross − fee. Insert source='auto_pos' + fire journal hook.
  *
  * IDEMPOTEN: aman dijalankan ulang (manual + cron) — hari yang sudah ada
- * settlement di-skip, jadi tidak dobel-post jurnal / dobel-clear piutang.
+ * settlement tidak dibuat lagi; kalau angkanya beda karena koreksi POS yang
+ * menyusul, disesuaikan (lihat reconcileAutoSettlement).
  */
 export async function generateCashlessForOutlet(params: {
   outletId: string;
@@ -230,19 +386,33 @@ export async function generateCashlessForOutlet(params: {
 
   const result: GenerateCashlessResult = {
     created: [],
+    resynced: [],
+    attention: [],
     skipped: 0,
     daysScanned: dates.length,
   };
+  if (dates.length === 0) return result;
+
+  /* Satu query untuk seluruh rentang, bukan satu per (hari × channel). */
+  const existingRows = await db
+    .select()
+    .from(aggregatorSettlements)
+    .where(
+      and(
+        eq(aggregatorSettlements.outletId, outletId),
+        inArray(
+          aggregatorSettlements.channel,
+          channels.map((c) => c.channel),
+        ),
+        lte(aggregatorSettlements.periodFrom, to),
+        gte(aggregatorSettlements.periodTo, from),
+      ),
+    );
 
   for (const date of dates) {
     const gross = await getPosCashlessGrossByDay(outletId, date);
     for (const ch of channels) {
       const grossAmt = ch.pick(gross);
-      if (grossAmt <= 0) continue; // tidak ada transaksi channel ini hari itu
-      if (await hasSettlementForDay(outletId, ch.channel, date)) {
-        result.skipped += 1;
-        continue; // sudah ada settlement (CSV/auto) → jangan dobel
-      }
       /* Sesi AE-248 — saat saklar MDR otomatis mati, net = gross apa adanya.
        * Potongan yang BENAR-BENAR terjadi dicatat belakangan per tanggal
        * lewat Revisi Settlement, dari mutasi m-banking. */
@@ -251,6 +421,57 @@ export async function generateCashlessForOutlet(params: {
         pct: ch.pct,
         gross: grossAmt,
       });
+      /* Overlap, bukan exact-match: CSV rentang sebulan juga menutup hari ini
+       * → jangan dobel-clear piutang. */
+      const existing = existingRows.find(
+        (r) =>
+          r.channel === ch.channel &&
+          r.periodFrom <= date &&
+          r.periodTo >= date,
+      );
+      if (existing) {
+        const outcome = await reconcileAutoSettlement({
+          row: existing,
+          channel: ch.channel,
+          posGross: grossAmt,
+          fee,
+          actorId: createdBy,
+        });
+        if (outcome.action === "resync") {
+          result.resynced.push({
+            channel: ch.channel,
+            date,
+            from: existing.grossAmount,
+            to: grossAmt,
+          });
+          logAudit({
+            eventType: "aggregator_settlement.resync",
+            userId: createdBy,
+            entityType: "aggregator_settlement",
+            entityId: existing.id,
+            payload: {
+              summary: `Settlement ${CHANNEL_LABEL[ch.channel] ?? ch.channel} ${date} mengikuti koreksi POS: Rp ${existing.grossAmount.toLocaleString("id-ID")} → Rp ${grossAmt.toLocaleString("id-ID")}`,
+              before: { grossAmount: existing.grossAmount },
+              after: { grossAmount: grossAmt, feeAmount: fee },
+            },
+            metadata: { outletId, actorRole },
+          }).catch((e) =>
+            console.error("[audit aggregator_settlement.resync]", e),
+          );
+        } else if (outcome.action === "attention") {
+          result.attention.push({
+            channel: ch.channel,
+            date,
+            settlement: existing.grossAmount,
+            pos: grossAmt,
+            reason: outcome.reason,
+          });
+        } else {
+          result.skipped += 1;
+        }
+        continue;
+      }
+      if (grossAmt <= 0) continue; // tidak ada transaksi channel ini hari itu
       const net = grossAmt - fee;
       /* Audit AE-186 — onConflictDoNothing pada unique
        * (outlet, channel, periodFrom, periodTo): kalau cron & klik manual

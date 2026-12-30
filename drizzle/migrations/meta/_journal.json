@@ -799,6 +799,13 @@
       "when": 1796017511460,
       "tag": "0113_investor_closings",
       "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "7",
+      "when": 1798601153723,
+      "tag": "0114_incomes_cashless_channel",
+      "breakpoints": true
     }
   ]
 }
