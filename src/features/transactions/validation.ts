@@ -41,6 +41,8 @@ const OPEN_PRICE_MAX = 9_999_999;
 export function validateCreateTransaction(
   input: CreateTransactionInput,
   menuItems: ReadonlyArray<MenuItem>,
+  /** Offline replays: the item was already served before it was marked empty. */
+  opts: { allowSoldOut?: boolean } = {},
 ): ValidationResult {
   if (input.items.length === 0) {
     return { ok: false, code: "EMPTY_ORDER", message: "Order harus punya minimal 1 item" };
@@ -59,7 +61,7 @@ export function validateCreateTransaction(
         message: `Menu item tidak ditemukan: ${item.menuItemId}`,
       };
     }
-    if (menu.isSoldOut) {
+    if (menu.isSoldOut && !opts.allowSoldOut) {
       return {
         ok: false,
         code: "MENU_ITEM_SOLD_OUT",

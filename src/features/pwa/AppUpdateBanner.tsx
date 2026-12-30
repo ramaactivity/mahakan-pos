@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui";
+import { useOnlineStatus } from "@/lib/useOnlineStatus";
 
 /**
  * Sesi AE-223b — beri tahu perangkat bahwa ada versi baru.
@@ -22,6 +23,7 @@ import { Button } from "@/components/ui";
 export function AppUpdateBanner() {
   const [updateReady, setUpdateReady] = useState(false);
   const [reloading, setReloading] = useState(false);
+  const online = useOnlineStatus();
 
   useEffect(() => {
     if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
@@ -87,7 +89,7 @@ export function AppUpdateBanner() {
     };
   }, []);
 
-  if (!updateReady) return null;
+  if (!updateReady || !online) return null;
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-[60] flex justify-center p-3 print:hidden">

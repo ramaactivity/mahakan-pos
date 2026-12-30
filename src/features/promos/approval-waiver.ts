@@ -24,6 +24,8 @@ export async function promoWaivesApprovalForCart(input: {
   discountAmount: number;
   orderType: CartContext["orderType"];
   paymentMethod: CartContext["paymentMethod"];
+  /** Judge the promo's hours at this moment (offline sales). Default now. */
+  at?: Date;
 }): Promise<boolean> {
   if (!input.promoId || input.discountAmount <= 0) return false;
 
@@ -59,7 +61,7 @@ export async function promoWaivesApprovalForCart(input: {
       })),
       orderType: input.orderType,
       paymentMethod: input.paymentMethod,
-      now: wibWallClock(new Date()),
+      now: wibWallClock(input.at ?? new Date()),
     },
     input.discountAmount,
   );

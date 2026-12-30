@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Calendar,
   CheckCircle2,
@@ -16,22 +16,26 @@ import {
   getLastClosedShiftAtOutlet,
   getStandardOpeningCash,
   isOk,
-  openShift,
   updateStandardOpeningCash,
   type Shift,
 } from "@/features/shifts";
-import { formatIndonesianDateTime } from "@/lib/date";
+import { formatIndonesianDateTime, toJakartaDateOnly } from "@/lib/date";
 import { formatRupiah } from "@/lib/format";
 import type { Category, MenuItem } from "@/features/menu";
 import type { Role } from "@/lib/auth/rbac";
 import { cn } from "@/lib/utils";
 import { MenuStatusCard } from "./MenuStatusCard";
 import { useCrewPicker } from "@/features/crew/CrewPicker";
+import { localShift } from "@/features/pos/offline/local";
+import { submitOp } from "@/features/pos/offline/submit";
+import { isOnline } from "@/lib/offline/connection";
+import { loadOrSnapshot, readSnapshot } from "@/lib/offline/snapshots";
 
 interface OpenShiftModalProps {
   open: boolean;
-  /** Kept for callsite compatibility; the action derives userId from session. */
+  /** For the shift as shown offline; the server uses its own session. */
   userId: string;
+  outletId: string;
   /** Menu data lifted from PosShell — passed through to MenuStatusCard. */
   menuItems: MenuItem[];
   categories: Category[];
@@ -71,6 +75,8 @@ const QUICK_AMOUNTS: Array<{ label: string; value: string }> = [
  */
 export function OpenShiftModal({
   open,
+  userId,
+  outletId,
   menuItems,
   categories,
   role,
@@ -81,6 +87,8 @@ export function OpenShiftModal({
   onOpened,
 }: OpenShiftModalProps) {
   const pickCrew = useCrewPicker();
+  /** Same id on every retry, so the shift is opened once. */
+  const opId = useRef<string | null>(null);
   const [step, setStep] = useState<Step>("cash");
   // Raw digit string (no separator) — formatted for display via formatRupiah.
   const [openingCash, setOpeningCash] = useState("200000");
@@ -113,15 +121,15 @@ export function OpenShiftModal({
        * bukan carryover. Model Mahakan: float laci di-reset flat tiap hari.
        * Cegah salah ketik — staff cukup konfirmasi / tap "Pakai Standar". */
       const [stdRes, prevRes] = await Promise.all([
-        getStandardOpeningCash(),
-        getLastClosedShiftAtOutlet(),
+        loadOrSnapshot("standardCash", getStandardOpeningCash),
+        loadOrSnapshot<Shift | null>("previousShift", getLastClosedShiftAtOutlet),
       ]);
       if (cancelled) return;
-      if (isOk(stdRes)) {
+      if (stdRes) {
         setStandardCash(stdRes.data.standardOpeningCash);
         setOpeningCash(String(stdRes.data.standardOpeningCash));
       }
-      if (isOk(prevRes)) setPreviousShift(prevRes.data);
+      if (prevRes) setPreviousShift(prevRes.data);
       setPreviousLoading(false);
     })();
     return () => {
@@ -150,13 +158,32 @@ export function OpenShiftModal({
       setSubmitting(false);
       return;
     }
-    const res = await openShift({ openingCash: parsed, crewId: crew?.id });
-    if (!isOk(res)) {
-      setError(res.error.message);
+    if (!isOnline()) {
+      // The server's one-shift-a-day rule: refused now rather than after a day of sales.
+      const last = await readSnapshot<Shift>("lastShift");
+      if (
+        last?.userId === userId &&
+        toJakartaDateOnly(new Date(last.openedAt)) === toJakartaDateOnly(new Date())
+      ) {
+        setError("Shift hari ini sudah pernah dibuka. Buka shift lagi butuh internet.");
+        setSubmitting(false);
+        return;
+      }
+    }
+    opId.current ??= crypto.randomUUID();
+    const res = await submitOp(
+      { type: "open_shift", id: opId.current, payload: { openingCash: parsed, crewId: crew?.id } },
+      localShift({ id: opId.current, outletId, userId, openingCash: parsed }),
+    );
+    if (res.status === "refused") {
+      setError(res.message);
       setSubmitting(false);
       return;
     }
-    toast.success(`Shift dibuka — kas awal ${formatRupiah(parsed)}`);
+    opId.current = null;
+    toast.success(
+      `Shift dibuka — kas awal ${formatRupiah(parsed)}${res.status === "queued" ? ". Tersimpan di tablet, dikirim saat internet kembali." : ""}`,
+    );
     setSubmitting(false);
     setStep("stock");
   }

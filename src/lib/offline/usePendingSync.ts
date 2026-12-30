@@ -1,73 +1,66 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 import { toast } from "@/components/ui";
+import { useSession } from "@/features/auth/SessionProvider";
 import { useOnlineStatus } from "@/lib/useOnlineStatus";
-import { countPendingTransactions } from "./queue";
-import { syncPendingTransactions } from "./sync";
+import { startHeartbeat } from "./connection";
+import { useQueuedOps } from "./queue";
+import { syncQueue } from "./sync";
+
+const RETRY_MS = 30_000;
 
 /**
- * Watches navigator.onLine and the pending queue size; triggers a sync
- * pass whenever the device transitions online. Returns the current
- * pending count so callers can render a badge.
+ * Mount once in the POS: watches the connection and sends the queue as soon
+ * as the server is reachable. `onSynced` runs after every pass.
  */
-export function usePendingSync(): { pendingCount: number; syncing: boolean } {
+export function usePendingSync(onSynced: () => void): void {
+  const { refresh } = useSession();
   const online = useOnlineStatus();
-  const [pendingCount, setPendingCount] = useState(0);
-  const [syncing, setSyncing] = useState(false);
+  const hasWaiting = useQueuedOps().some((r) => r.state === "queued");
+  const latest = useRef({ onSynced, refresh });
+  useEffect(() => {
+    latest.current = { onSynced, refresh };
+  });
+  const running = useRef(false);
 
-  const refreshCount = useCallback(async () => {
-    try {
-      const n = await countPendingTransactions();
-      setPendingCount(n);
-    } catch {
-      setPendingCount(0);
-    }
+  useEffect(() => startHeartbeat(), []);
+
+  /* First visit after installing: the service worker was not in charge yet
+   * when /pos was opened, so it has no copy to open without internet. */
+  useEffect(() => {
+    void navigator.serviceWorker?.ready
+      .then(() => caches.open("pos-shell"))
+      .then(async (cache) => {
+        if (await cache.match("/pos")) return;
+        const res = await fetch("/pos");
+        if (res.status === 200 && !res.redirected) await cache.put("/pos", res);
+      })
+      .catch(() => {
+        // offline right now; the next visit tries again
+      });
   }, []);
 
   useEffect(() => {
-    // Initial refresh from external IDB source — setState inside effect is intentional.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void refreshCount();
-  }, [refreshCount]);
-
-  useEffect(() => {
-    if (!online) return;
-    let cancelled = false;
-    async function trySync() {
-      const n = await countPendingTransactions();
-      if (cancelled || n === 0) {
-        if (!cancelled) setPendingCount(n);
-        return;
-      }
-      setSyncing(true);
+    if (!online || !hasWaiting) return;
+    const pass = async () => {
+      if (running.current) return;
+      running.current = true;
       try {
-        const summary = await syncPendingTransactions();
-        if (!cancelled) {
-          if (summary.succeeded > 0) {
-            toast.success(
-              `${summary.succeeded} transaksi offline ter-sync`,
-            );
-          }
-          if (summary.failed > 0) {
-            toast.error(
-              `${summary.failed} transaksi gagal sync — lihat console`,
-            );
-            for (const e of summary.errors) console.error("[sync]", e);
-          }
+        const { sent, refused, needsLogin } = await syncQueue();
+        if (sent > 0) toast.success(`${sent} transaksi offline sudah terkirim`);
+        if (refused > 0) {
+          toast.error(`${refused} transaksi offline perlu dicek. Ketuk penanda di atas layar.`);
         }
+        // Login expired during the outage: the queue waits for the next login.
+        if (needsLogin) void latest.current.refresh();
+        latest.current.onSynced();
       } finally {
-        if (!cancelled) {
-          setSyncing(false);
-          await refreshCount();
-        }
+        running.current = false;
       }
-    }
-    void trySync();
-    return () => {
-      cancelled = true;
     };
-  }, [online, refreshCount]);
-
-  return { pendingCount, syncing };
+    void pass();
+    const id = setInterval(() => void pass(), RETRY_MS);
+    return () => clearInterval(id);
+  }, [online, hasWaiting]);
 }

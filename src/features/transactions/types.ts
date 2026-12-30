@@ -144,7 +144,20 @@ export interface CreateTransactionItemModifierInput {
   priceDelta: number;
 }
 
+/**
+ * Set only by /api/v1/pos/ops. Ids then come from the tablet, so a request
+ * whose answer got lost can be repeated safely. `occurredAt` is the moment on
+ * the tablet and is filled only for replays from the offline queue.
+ */
+export interface PosOpContext {
+  occurredAt: Date | null;
+  /** A person pressed "Kirim ulang" on an op the server had refused. */
+  retry?: boolean;
+}
+
 export interface CreateTransactionItemInput {
+  /** Line id chosen by the POS (transaction_items.id). */
+  id?: string;
   menuItemId: string;
   variant: Variant | null;
   quantity: number;

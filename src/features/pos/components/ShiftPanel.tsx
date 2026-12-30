@@ -37,6 +37,7 @@ import { hasPermission } from "@/lib/auth/rbac";
 import { getDailyCashSummary, isOk as isCashOk } from "@/features/cash";
 import { formatRupiah } from "@/lib/format";
 import { formatIndonesianTime, formatIndonesianDateTime } from "@/lib/date";
+import { useOnlineStatus } from "@/lib/useOnlineStatus";
 import { cn } from "@/lib/utils";
 
 interface ShiftPanelProps {
@@ -106,6 +107,7 @@ export function ShiftPanel({
 }: ShiftPanelProps) {
   const { session } = useSession();
   const role = session?.user.role ?? "staff";
+  const online = useOnlineStatus();
   const canRequestRebalance = hasPermission(role, "shift.rebalance.request");
   const [stats, setStats] = useState<ShiftStats | null>(null);
   const [statsLoading, setStatsLoading] = useState(false);
@@ -126,6 +128,7 @@ export function ShiftPanel({
   useEffect(() => {
     // Re-fetch saat shift state berubah (e.g., baru tutup → tampil).
     let cancelled = false;
+    if (!online) return;
     void getLastClosedShiftAtOutlet().then(async (res) => {
       if (cancelled) return;
       if (isOk(res) && res.data) {
@@ -189,11 +192,13 @@ export function ShiftPanel({
         setLastClosedShift(null);
         setLastClosedBreakdown(null);
       }
+    }).catch(() => {
+      // line dropped halfway; `online` runs this again
     });
     return () => {
       cancelled = true;
     };
-  }, [shift]);
+  }, [shift, online]);
 
   // Live duration ticker — update every 30s
   useEffect(() => {
@@ -209,6 +214,7 @@ export function ShiftPanel({
       setStats(null);
       return;
     }
+    if (!online) return; // the last figures stay on screen
     let cancelled = false;
     setStatsLoading(true);
     /* eslint-enable react-hooks/set-state-in-effect */
@@ -272,11 +278,13 @@ export function ShiftPanel({
         pettyIncomeCashCount: cashSummary?.income.manual.cashCount ?? 0,
       });
       setStatsLoading(false);
-    })();
+    })().catch(() => {
+      if (!cancelled) setStatsLoading(false);
+    });
     return () => {
       cancelled = true;
     };
-  }, [shift]);
+  }, [shift, online]);
 
   if (loading) {
     /* Sesi AE-171 — skeleton (bukan spinner) supaya mulus di device apa pun. */
@@ -462,6 +470,12 @@ export function ShiftPanel({
             </Badge>
           </div>
 
+          {!online ? (
+            <p className="text-sm text-neutral-700">
+              Internet putus. Angka penjualan di sini belum memuat transaksi
+              yang masih tersimpan di tablet.
+            </p>
+          ) : null}
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Stat
               icon={<Receipt className="size-4" aria-hidden />}

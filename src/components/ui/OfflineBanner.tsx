@@ -4,9 +4,8 @@ import { WifiOff } from "lucide-react";
 import { useOnlineStatus } from "@/lib/useOnlineStatus";
 
 /**
- * Slim banner shown at the top of authed shells when navigator reports
- * the device is offline. Phase 1: informational only — offline-queued
- * transactions land in M17.3 (Dexie + sync).
+ * Slim banner for the back office, which needs the server for everything.
+ * The POS has its own indicator (ConnectionStatus) and keeps working.
  */
 export function OfflineBanner() {
   const online = useOnlineStatus();
@@ -16,12 +15,12 @@ export function OfflineBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="flex items-center justify-center gap-2 bg-warning-100 px-4 py-2 text-xs font-medium text-warning-500"
+      className="flex items-center justify-center gap-2 bg-warning-100 px-4 py-2 text-xs font-medium text-warning-700"
     >
       <WifiOff className="size-4" aria-hidden />
       <span>
-        Offline — transaksi yang dibuat saat offline akan ter-sync otomatis
-        saat online.
+        Internet putus. Perubahan di halaman ini baru bisa disimpan setelah
+        tersambung lagi.
       </span>
     </div>
   );

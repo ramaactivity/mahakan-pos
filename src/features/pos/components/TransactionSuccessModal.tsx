@@ -4,6 +4,7 @@ import { CheckCircle2 } from "lucide-react";
 import { Button, Modal } from "@/components/ui";
 import { PrintStationButtons } from "@/features/pos/components/PrintStationButtons";
 import type { TransactionWithItems } from "@/features/transactions";
+import { isOfflineNumber } from "@/features/transactions/helpers";
 import { formatIndonesianDateTime } from "@/lib/date";
 import { formatRupiah } from "@/lib/format";
 import { paymentMethodLabel } from "@/lib/payment-method";
@@ -181,6 +182,11 @@ export function TransactionSuccessModal({
             <p className="font-mono text-xs text-neutral-600">
               {trx.transactionNumber}
             </p>
+            {isOfflineNumber(trx.transactionNumber) ? (
+              <p className="text-sm text-neutral-700">
+                Tersimpan di tablet. Dikirim otomatis saat internet kembali.
+              </p>
+            ) : null}
           </div>
 
           {/* Cash change emphasis (only when applicable) */}

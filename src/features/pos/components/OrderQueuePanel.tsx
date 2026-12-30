@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useVisibilityAwareInterval } from "@/lib/use-visibility-aware-interval";
 import {
   AlertTriangle,
@@ -32,21 +32,20 @@ import {
   toast,
 } from "@/components/ui";
 import { PrintStationButtons } from "./PrintStationButtons";
-import {
-  getTransactionsByIds,
-  isOk,
-  listTransactionSummaries,
-  markAllItemsDone,
-  markServed,
-  updateItemPrepStatus,
-  type TransactionItem,
-  type TransactionSummary,
-  type TransactionWithItems,
+import type {
+  TransactionItem,
+  TransactionSummary,
+  TransactionWithItems,
 } from "@/features/transactions";
+import { patchBill, refreshBills, useBills } from "@/features/pos/offline/bills";
+import { applyPrep } from "@/features/pos/offline/local";
+import type { PrepInput } from "@/features/pos/offline/ops";
+import { submitOp } from "@/features/pos/offline/submit";
+import { useOnlineStatus } from "@/lib/useOnlineStatus";
 import { categoryToStation } from "@/lib/printer/station-mapping";
 import type { ReceiptConfig } from "@/lib/printer/print-transaction";
 import { formatRupiah } from "@/lib/format";
-import { formatIndonesianTime, todayWibRangeUtc } from "@/lib/date";
+import { formatIndonesianTime } from "@/lib/date";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { cn } from "@/lib/utils";
 
@@ -101,15 +100,16 @@ export function OrderQueuePanel({
   refreshKey,
   onOpenSettings,
 }: OrderQueuePanelProps) {
-  const [transactions, setTransactions] = useState<TransactionSummary[]>([]);
-  const [loading, setLoading] = useState(true);
+  const online = useOnlineStatus();
+  const { bills: transactions, loading } = useBills("orders");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [stationFilter, setStationFilter] = useState<StationFilter>("all");
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search.trim().toLowerCase(), 200);
   const [tick, setTick] = useState(0);
-  const [details, setDetails] = useState<Record<string, TransactionWithItems>>(
-    {},
+  const details = useMemo(
+    () => Object.fromEntries(transactions.map((t) => [t.id, t])),
+    [transactions],
   );
   const [pendingItemUpdate, setPendingItemUpdate] = useState<string | null>(null);
   const [pendingTrxUpdate, setPendingTrxUpdate] = useState<string | null>(null);
@@ -118,42 +118,10 @@ export function OrderQueuePanel({
   // child cards via props supaya `Date.now()` tidak dipanggil saat render
   // child (react-hooks/purity).
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
-  const hasLoadedOnce = useRef(false);
 
-  // Fetch payment list
   useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      if (!hasLoadedOnce.current) setLoading(true);
-      const { from, to } = todayWibRangeUtc();
-      // Sesi AE-62l — include partially_refunded supaya bill yang
-      // sebagian di-refund tetap muncul di KDS (kitchen perlu prepare
-      // item yang tidak di-refund). Per-item badge tampil di item-level
-      // kalau refundedQuantity > 0.
-      /* Audit AE-187 — versi ringan (±10 kolom): list ini di-poll 45s
-       * sepanjang hari; full row ~40 kolom adalah egress terbesar se-app. */
-      const res = await listTransactionSummaries({
-        from,
-        to,
-        status: ["paid", "partially_refunded"],
-        limit: 100,
-      });
-      if (cancelled) return;
-      if (isOk(res)) {
-        const items = [...res.data.items].sort(
-          (a, b) =>
-            new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
-        );
-        setTransactions(items);
-      }
-      setLoading(false);
-      hasLoadedOnce.current = true;
-    }
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [refreshKey, tick]);
+    void refreshBills("orders");
+  }, [refreshKey, tick, online]);
 
   // Sesi AE-163 — auto-refresh data visibility-aware (pause saat tab hidden,
   // refetch instan saat balik visible). Hemat Fluid CPU Vercel: panel yang
@@ -165,89 +133,47 @@ export function OrderQueuePanel({
     return () => clearInterval(clockInterval);
   }, []);
 
-  // Lazy-fetch detail (with items). Sesi AE-163 — batch via getTransactionsByIds
-  // (1 round-trip) menggantikan N× getTransaction. Hemat invocation + CPU
-  // Vercel tiap polling saat ada pesanan baru (mirror pola OpenBillPanel).
-  useEffect(() => {
-    let cancelled = false;
-    async function loadDetails() {
-      const missingIds = transactions
-        .filter((t) => !details[t.id])
-        .map((t) => t.id);
-      if (missingIds.length === 0) return;
-      const res = await getTransactionsByIds(missingIds);
-      if (cancelled || !isOk(res)) return;
-      const next: Record<string, TransactionWithItems> = {};
-      for (const t of res.data) next[t.id] = t;
-      setDetails((prev) => ({ ...prev, ...next }));
+  /** Tick on screen at once; sent now, or later when the line is dead. */
+  async function setPrep(input: PrepInput): Promise<boolean> {
+    const trx = details[input.transactionId];
+    if (!trx) return false;
+    const next = applyPrep(trx, input);
+    patchBill(next);
+    const res = await submitOp({ type: "prep", id: crypto.randomUUID(), payload: input }, next);
+    if (res.status === "refused") {
+      patchBill(trx);
+      toast.error(res.message);
+      setTick((t) => t + 1); // resync
+      return false;
     }
-    void loadDetails();
-    return () => {
-      cancelled = true;
-    };
-  }, [transactions, details]);
+    return true;
+  }
 
   async function handleUpdateItemStatus(
+    transactionId: string,
     itemId: string,
     next: "pending" | "in_progress" | "done",
   ) {
     if (pendingItemUpdate) return;
     setPendingItemUpdate(itemId);
-    // Optimistic update
-    setDetails((prev) => {
-      const out = { ...prev };
-      for (const trxId of Object.keys(out)) {
-        const trx = out[trxId];
-        if (!trx) continue;
-        const itemIdx = trx.items.findIndex((it) => it.id === itemId);
-        if (itemIdx !== -1) {
-          const item = trx.items[itemIdx]!;
-          const newItems = [...trx.items];
-          newItems[itemIdx] = {
-            ...item,
-            prepStatus: next,
-            prepStartedAt:
-              next === "in_progress" ? new Date() : item.prepStartedAt,
-            prepDoneAt: next === "done" ? new Date() : null,
-          };
-          out[trxId] = { ...trx, items: newItems };
-          break;
-        }
-      }
-      return out;
-    });
-    const res = await updateItemPrepStatus({ itemId, status: next });
+    await setPrep({ transactionId, itemId, status: next });
     setPendingItemUpdate(null);
-    if (!isOk(res)) {
-      toast.error(res.error.message);
-      setTick((t) => t + 1); // resync
-    }
   }
 
   async function handleMarkAllDone(trxId: string) {
     if (pendingTrxUpdate) return;
     setPendingTrxUpdate(trxId);
-    const res = await markAllItemsDone(trxId);
+    const ok = await setPrep({ transactionId: trxId, status: "done" });
     setPendingTrxUpdate(null);
-    if (!isOk(res)) {
-      toast.error(res.error.message);
-      return;
-    }
-    toast.success(`${res.data.updatedCount} item ditandai selesai`);
-    setTick((t) => t + 1);
+    if (ok) toast.success("Semua item ditandai selesai");
   }
 
   async function handleMarkServed(trxId: string) {
     if (pendingTrxUpdate) return;
     setPendingTrxUpdate(trxId);
-    const res = await markServed(trxId);
+    const ok = await setPrep({ transactionId: trxId, status: "served" });
     setPendingTrxUpdate(null);
-    if (!isOk(res)) {
-      toast.error(res.error.message);
-      return;
-    }
-    toast.success("Pesanan ditandai sudah diantar");
-    setTick((t) => t + 1);
+    if (ok) toast.success("Pesanan ditandai sudah diantar");
   }
 
   // Compute per-transaction aggregate status from items.
@@ -531,7 +457,9 @@ export function OrderQueuePanel({
                 nowMs={nowMs}
                 pendingItemUpdate={pendingItemUpdate}
                 pendingTrxUpdate={pendingTrxUpdate}
-                onUpdateItemStatus={handleUpdateItemStatus}
+                onUpdateItemStatus={(itemId, next) =>
+                  void handleUpdateItemStatus(t.id, itemId, next)
+                }
                 onMarkAllDone={() => handleMarkAllDone(t.id)}
                 onMarkServed={() => handleMarkServed(t.id)}
                 onOpenSettings={onOpenSettings}

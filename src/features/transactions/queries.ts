@@ -97,6 +97,7 @@ export type TransactionSummary = Pick<
   | "refundedAmount"
   | "note"
   | "createdAt"
+  | "updatedAt"
   | "servedAt"
   | "deferredAt"
   | "deferredGuarantor"
@@ -122,6 +123,7 @@ export async function fetchTransactionSummaries(
       refundedAmount: transactions.refundedAmount,
       note: transactions.note,
       createdAt: transactions.createdAt,
+      updatedAt: transactions.updatedAt,
       servedAt: transactions.servedAt,
       deferredAt: transactions.deferredAt,
       deferredGuarantor: transactions.deferredGuarantor,
@@ -194,6 +196,9 @@ export async function fetchTransactionById(
       modifiers: allMods.filter((m) => m.transactionItemId === it.id),
     })),
     member,
+    ...(trx.status === "open"
+      ? { splits: (await fetchSplitBreakdown(id, trx.total)).splits }
+      : {}),
   };
 }
 
@@ -244,6 +249,23 @@ export async function fetchTransactionsByIds(
         .where(inArray(customers.id, customerIds))
     : [];
 
+  /* Partly paid open bills carry their splits, so the POS still knows what is
+   * left to pay when the internet drops. */
+  const openIds = trxRows.filter((t) => t.status === "open").map((t) => t.id);
+  const splitRows = openIds.length
+    ? await db
+        .select()
+        .from(splitPayments)
+        .where(inArray(splitPayments.transactionId, openIds))
+        .orderBy(asc(splitPayments.createdAt))
+    : [];
+  const splitItemRows = splitRows.length
+    ? await db
+        .select()
+        .from(splitPaymentItems)
+        .where(inArray(splitPaymentItems.splitPaymentId, splitRows.map((s) => s.id)))
+    : [];
+
   const memberById = new Map(memberRows.map((m) => [m.id, m]));
   const itemsByTrxId = new Map<string, typeof itemRows>();
   for (const it of itemRows) {
@@ -267,6 +289,16 @@ export async function fetchTransactionsByIds(
         modifiers: modsByItemId.get(it.id) ?? [],
       })),
       member: trx.customerId ? (memberById.get(trx.customerId) ?? null) : null,
+      ...(trx.status === "open"
+        ? {
+            splits: splitRows
+              .filter((s) => s.transactionId === trx.id)
+              .map((s) => ({
+                ...s,
+                items: splitItemRows.filter((i) => i.splitPaymentId === s.id),
+              })),
+          }
+        : {}),
     };
   });
 }

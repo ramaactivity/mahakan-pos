@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import { defaultCache } from "@serwist/next/worker";
 import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
-import { Serwist } from "serwist";
+import { NetworkFirst, Serwist } from "serwist";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -28,12 +28,52 @@ const STALE_PATH_PATTERNS = [
   /\/manifest-admin\.webmanifest/,
 ];
 
+/* The POS page itself, so it opens without internet. The HTML is the same for
+ * everyone (no user data). Redirects must never be stored: with an expired
+ * login /pos answers "go to /pin", and that would then stick offline. */
+const POS_SHELL_CACHE = "pos-shell";
+const posShell = new NetworkFirst({
+  cacheName: POS_SHELL_CACHE,
+  networkTimeoutSeconds: 4,
+  plugins: [
+    {
+      cacheKeyWillBeUsed: async () => "/pos",
+      cacheWillUpdate: async ({ response }) =>
+        response.status === 200 && !response.redirected ? response : null,
+    },
+  ],
+});
+
+/* A new release deletes the old JavaScript files, so the stored page has to
+ * move to the new release together with them. */
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        const res = await fetch("/pos", { credentials: "same-origin" });
+        if (res.status === 200 && !res.redirected) {
+          await (await caches.open(POS_SHELL_CACHE)).put("/pos", res);
+        }
+      } catch {
+        // offline or logged out: the next visit to /pos stores it
+      }
+    })(),
+  );
+});
+
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
   skipWaiting: true,
   clientsClaim: true,
   navigationPreload: true,
-  runtimeCaching: defaultCache,
+  runtimeCaching: [
+    {
+      matcher: ({ request, url, sameOrigin }) =>
+        sameOrigin && request.mode === "navigate" && url.pathname === "/pos",
+      handler: posShell,
+    },
+    ...defaultCache,
+  ],
 });
 
 serwist.addEventListeners();

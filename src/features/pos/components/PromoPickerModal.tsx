@@ -5,7 +5,6 @@ import { Sparkles, ShieldCheck, Lock } from "lucide-react";
 import { Button, Modal, Spinner, toast } from "@/components/ui";
 import {
   evaluateAll,
-  isOk,
   listActivePromosForPos,
   type CartContext,
   type Promo,
@@ -13,6 +12,7 @@ import {
 } from "@/features/promos";
 import type { CartLineItem } from "@/features/pos/types";
 import { formatRupiah } from "@/lib/format";
+import { loadOrSnapshot } from "@/lib/offline/snapshots";
 import { cn } from "@/lib/utils";
 
 interface PromoPickerModalProps {
@@ -61,19 +61,11 @@ export function PromoPickerModal({
     setLoading(true);
     /* eslint-enable react-hooks/set-state-in-effect */
     void (async () => {
-      try {
-        const res = await listActivePromosForPos();
-        if (cancelled) return;
-        if (isOk(res)) setPromos(res.data);
-        else toast.error(res.error.message);
-      } catch (e) {
-        if (!cancelled) {
-          const msg = e instanceof Error ? e.message : "Gagal load promo";
-          toast.error(msg);
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
+      const res = await loadOrSnapshot("promos", listActivePromosForPos);
+      if (cancelled) return;
+      if (res) setPromos(res.data);
+      else toast.error("Daftar promo belum bisa dimuat");
+      setLoading(false);
     })();
     return () => {
       cancelled = true;

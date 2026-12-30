@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
 import {
   computeDiscountAmount,
   computeItemSubtotal,
@@ -122,7 +123,41 @@ interface CartStore {
   getTotal: (draftId: string) => number;
 }
 
-export const useCartStore = create<CartStore>((set, get) => ({
+export const CART_STORAGE_KEY = "mahakan.posDrafts";
+const DRAFT_KEEP_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Carts survive a reload. PINs and approval tokens never touch the disk: a
+ * draft that leaned on one comes back without that discount.
+ */
+export function draftsToKeep(
+  drafts: Record<string, Draft>,
+  now: number = Date.now(),
+): Record<string, Draft> {
+  return Object.fromEntries(
+    Object.entries(drafts)
+      .filter(([, d]) => d.items.length > 0 && now - Date.parse(d.createdAt) < DRAFT_KEEP_MS)
+      .map(([id, d]) => {
+        const secret = d.complimentPin !== null || d.discountApproverToken !== null;
+        return [
+          id,
+          secret
+            ? {
+                ...d,
+                discount: null,
+                discountReason: null,
+                discountApproverId: null,
+                discountApproverToken: null,
+                complimentPin: null,
+                promoId: null,
+              }
+            : d,
+        ];
+      }),
+  );
+}
+
+export const useCartStore = create<CartStore>()(persist((set, get) => ({
   drafts: {},
 
   startDraft: (pagerNumber, orderType, customerName, customerPhone) => {
@@ -465,6 +500,10 @@ export const useCartStore = create<CartStore>((set, get) => ({
     const discount = computeDiscountAmount(subtotal, draft.discount);
     return computeTotal(subtotal, discount);
   },
+}), {
+  name: CART_STORAGE_KEY,
+  storage: createJSONStorage(() => localStorage),
+  partialize: (s) => ({ drafts: draftsToKeep(s.drafts) }),
 }));
 
 /** Helper used by ItemModifierModal to build the line item before adding. */

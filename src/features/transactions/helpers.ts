@@ -40,3 +40,24 @@ export function formatTransactionNumber(
   const seq = String(sequence).padStart(4, "0");
   return `TRX-${ymd}-${seq}`;
 }
+
+/**
+ * When did an offline sale really happen? The tablet says so, but its clock
+ * can be wrong, so the answer is kept between `floor` (shift/bill start) and now.
+ */
+export function resolveOccurredAt(
+  claimed: Date,
+  floor: Date,
+  now: Date = new Date(),
+): Date {
+  const t = claimed.getTime();
+  if (Number.isNaN(t)) return now;
+  return new Date(Math.min(now.getTime(), Math.max(new Date(floor).getTime(), t)));
+}
+
+/** Number printed on a receipt before the server has handed out a TRX number. */
+export function offlineNumber(id: string): string {
+  return `OFF-${id.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
+}
+
+export const isOfflineNumber = (n: string) => n.startsWith("OFF-");

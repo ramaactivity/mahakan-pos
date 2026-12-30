@@ -1,6 +1,7 @@
 "use client";
 
 import { recordCartActivity } from "./actions";
+import { isOnline } from "@/lib/offline/connection";
 import type { CartActivityEvent, CartActivityLine } from "./types";
 
 /**
@@ -33,7 +34,7 @@ function write(q: CartActivityEvent[]) {
 }
 
 export async function flushCartActivity(): Promise<void> {
-  if (flushing) return;
+  if (flushing || !isOnline()) return;
   const q = read();
   if (q.length === 0) return;
   flushing = true;

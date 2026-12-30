@@ -23,6 +23,7 @@ import {
   type ReactNode,
 } from "react";
 import { Users } from "lucide-react";
+import { isOnline } from "@/lib/offline/connection";
 import { cn } from "@/lib/utils";
 import { listPosCrew } from "./actions";
 import type { PosCrew } from "./types";
@@ -62,6 +63,10 @@ export function CrewPickerProvider({ children }: { children: ReactNode }) {
   const fetchedAt = useRef(0);
 
   const refresh = useCallback(async () => {
+    if (!isOnline()) {
+      setCrew((prev) => prev ?? readCachedCrew());
+      return;
+    }
     try {
       const list = await listPosCrew();
       setCrew(list);
@@ -79,6 +84,9 @@ export function CrewPickerProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let alive = true;
+    // The device copy first: a dead line must not leave "Memuat daftar crew…".
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCrew(readCachedCrew());
     listPosCrew()
       .then((list) => {
         if (!alive) return;

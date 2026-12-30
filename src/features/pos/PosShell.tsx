@@ -30,6 +30,7 @@ import {
   Skeleton,
   Spinner,
   toast,
+  useConfirm,
 } from "@/components/ui";
 /* Sesi AE-63 phase2 P2.2 — Cashier-tab essentials eager (most-used).
  * Modal + panel non-cashier di-lazy supaya initial parse bundle POS ringan.
@@ -210,14 +211,11 @@ import {
   type MenuItem,
   type Modifier,
 } from "@/features/menu";
-import {
-  createTransaction,
-  editOpenBill,
-  listTransactions,
-  markServed,
-  saveAsOpenBill,
-  type PaymentMethod,
-  type TransactionWithItems,
+import type {
+  CreateTransactionInput,
+  PaymentMethod,
+  SaveOpenBillInput,
+  TransactionWithItems,
 } from "@/features/transactions";
 import { getOwnOutlet } from "@/features/outlets";
 import {
@@ -239,8 +237,21 @@ import {
 import type { PosCrew } from "@/features/crew/types";
 import { EmergencyCloseShiftModal } from "./components/EmergencyCloseShiftModal";
 import { useOnlineStatus } from "@/lib/useOnlineStatus";
-import { queuePendingTransaction } from "@/lib/offline/queue";
+import { isMoneyOp, unsentOps, useQueuedOps } from "@/lib/offline/queue";
+import { loadOrSnapshot, saveSnapshot } from "@/lib/offline/snapshots";
+import { syncQueue } from "@/lib/offline/sync";
 import { usePendingSync } from "@/lib/offline/usePendingSync";
+import { refreshBills, useBills } from "@/features/pos/offline/bills";
+import {
+  applyPrep,
+  localItems,
+  localTransaction,
+  pendingLocalShift,
+  toItemInputs,
+  withLineIds,
+} from "@/features/pos/offline/local";
+import { submitOp } from "@/features/pos/offline/submit";
+import { OfflineHistory, OnlineOnly } from "@/features/pos/components/OfflinePanels";
 import {
   outletToReceiptConfig,
   printTickets,
@@ -302,6 +313,20 @@ function playShiftAlertTone(): void {
 const NO_SHIFT_HINT =
   'Belum ada shift terbuka. Buka shift dulu di tab "Shift" — pesanan ini tetap tersimpan.';
 
+const QUEUED_SUFFIX = " di tablet. Dikirim otomatis saat internet kembali.";
+
+/** How the cart trail points at the bill: a queued bill has no server row yet. */
+const commitRef = (r: { status: "sent" | "queued"; data: TransactionWithItems }) =>
+  r.status === "sent" ? { transactionId: r.data.id } : { clientRefId: r.data.clientRefId };
+
+/** Tabs that only show server figures. Selling never depends on them. */
+const ONLINE_ONLY_TABS: Partial<Record<PosTab, string>> = {
+  dashboard: "Dashboard",
+  petty_cash: "Petty cash",
+  kas: "Kas",
+  goods_receive: "Terima barang",
+};
+
 export function PosShell() {
   const { session, logout } = useSession();
   /* Sesi AE-235 — the tablet is logged in as one person all shift; every
@@ -309,13 +334,12 @@ export function PosShell() {
   const pickCrew = useCrewPicker();
   const askCrew = (label: string) => (pickCrew ? pickCrew(label) : Promise.resolve(undefined));
   const [askEditReason, editReasonPrompt] = useEditReasonPrompt();
+  const { confirm, dialog: confirmDialog } = useConfirm();
   /* Sesi AE-237 — kirim jejak keranjang yang tertahan (offline/gagal). */
   useEffect(() => {
     void flushCartActivity();
   }, []);
   const [closeAfterUpdateCrew, setCloseAfterUpdateCrew] = useState<PosCrew | null>(null);
-  // Watch online status + pending offline queue; auto-sync when reconnected.
-  usePendingSync();
 
   // ==================== Top-level state ====================
 
@@ -324,7 +348,8 @@ export function PosShell() {
   /* Sesi AE-172 — di HP (<sm) kolom cart jadi drawer overlay supaya kolom menu
    * dapat lebar penuh; state ini inert di tablet/desktop (kelas max-sm: only). */
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
-  const [openBillsCount, setOpenBillsCount] = useState(0);
+  const { bills: openBills } = useBills("open");
+  const openBillsCount = openBills.length;
   // Phase 2.2 (sesi AB) — derived from outlet.operationalHours[today].closeTime
   // when the outlet config loads; null if outlet operates 24h or hari ini tutup.
   const [expectedCloseTime, setExpectedCloseTime] = useState<Date | null>(null);
@@ -386,8 +411,27 @@ export function PosShell() {
   const setPagerNumber = useCartStore((s) => s.setPagerNumber);
 
   // Shift
-  const [shift, setShift] = useState<Shift | null>(null);
+  const queued = useQueuedOps();
+  const [serverShift, setServerShift] = useState<{ data: Shift | null; at: number }>({
+    data: null,
+    at: 0,
+  });
+  /* A shift opened offline counts until the server knows it. */
+  const shift = useMemo(
+    () => serverShift.data ?? pendingLocalShift(queued, serverShift.at),
+    [serverShift, queued],
+  );
   const [shiftLoading, setShiftLoading] = useState(true);
+  const reloadShift = useCallback(async () => {
+    const at = Date.now();
+    const res = await loadOrSnapshot<Shift | null>("shift", getActiveShift);
+    if (res) {
+      setServerShift({ data: res.data, at });
+      // Kept after closing too: the one-shift-a-day rule also holds offline.
+      if (res.data) void saveSnapshot("lastShift", res.data);
+    }
+    setShiftLoading(false);
+  }, []);
 
   // Outlet receipt config — fetched once at mount; threaded to all print
   // call sites so footer/header/wifi edits at admin Settings take effect
@@ -481,24 +525,23 @@ export function PosShell() {
   // within one commit window both observe paymentSubmitting=false and fire
   // duplicate transactions. Ref updates synchronously and gates re-entry.
   const paymentInFlightRef = useRef(false);
+  const opIdsRef = useRef(new Map<string, string>());
   const [paymentError, setPaymentError] = useState<string | null>(null);
 
   // ==================== Effects ====================
 
+  const userId = session?.user.id;
   useEffect(() => {
-    if (!session) return;
-    let cancelled = false;
-    async function loadShift() {
-      const res = await getActiveShift();
-      if (cancelled) return;
-      if (isOk(res)) setShift(res.data);
-      setShiftLoading(false);
-    }
-    void loadShift();
-    return () => {
-      cancelled = true;
-    };
-  }, [session]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (userId) void reloadShift();
+    // `online`: tablet copy first when the line is dead, fresh data once it is back.
+  }, [userId, online, reloadShift]);
+
+  // Send what was done offline as soon as the server is reachable again.
+  usePendingSync(() => {
+    setHistoryRefreshKey((k) => k + 1);
+    void reloadShift();
+  });
 
   /* ====================================================================
    * Sesi AE-217 — REM ANTI-LUPA-TUTUP-SHIFT
@@ -527,17 +570,14 @@ export function PosShell() {
        * ditutup" tanpa kasir tahu sebabnya dan tanpa jalan keluar. Poll 60
        * detik ini sekarang menyembuhkannya sendiri. */
       const serverShiftId = res.data.shift?.id ?? null;
-      if (serverShiftId !== shiftIdRef.current) {
-        const full = await getActiveShift();
-        if (isOk(full)) setShift(full.data);
-      }
+      if (serverShiftId !== shiftIdRef.current) await reloadShift();
     } catch {
       /* Offline / server tidak terjangkau — pertahankan keadaan terakhir. */
     }
-  }, []);
+  }, [reloadShift]);
 
   useEffect(() => {
-    if (!session) return;
+    if (!session || !online) return;
     /* Satu-satunya cara mengetahui keadaan gerbang adalah bertanya ke server,
      * jadi pengambilan pertama memang harus terjadi di sini. Disalin ke dalam
      * effect hanya untuk memuaskan lint justru akan menggandakan logikanya. */
@@ -552,7 +592,7 @@ export function PosShell() {
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [session, refreshGate]);
+  }, [session, online, refreshGate]);
 
   /* Sesi AE-218 — shift menghilang di bawah kaki kasir.
    *
@@ -614,37 +654,18 @@ export function PosShell() {
     };
   }, [session]);
 
-  // Open-bills count for left-nav badge — refetched on every mount + when
-  // historyRefreshKey bumps (cart save, payment, void/refund). Keeps badge
-  // accurate even when user has never opened the Bill Aktif tab.
+  // Open bills: left-nav badge, pager check, and the tablet's copy for offline.
   useEffect(() => {
-    if (!session) return;
-    let cancelled = false;
-    async function loadCount() {
-      // Sesi AE-29 — open bills tidak butuh date filter sama sekali.
-      // Status="open" sudah cukup; cross-day bills (kemarin masih
-      // outstanding) juga harus terhitung. Sebelumnya pakai filter
-      // today UTC yang miss bill di window 00:00-06:59 WIB.
-      const res = await listTransactions({
-        status: "open",
-        limit: 100,
-      });
-      if (cancelled) return;
-      if (isOk(res)) setOpenBillsCount(res.data.items.length);
-    }
-    void loadCount();
-    return () => {
-      cancelled = true;
-    };
-  }, [session, historyRefreshKey]);
+    if (userId) void refreshBills("open");
+  }, [userId, online, historyRefreshKey]);
 
   useEffect(() => {
     if (!session) return;
     let cancelled = false;
     async function loadOutlet() {
-      const res = await getOwnOutlet();
+      const res = await loadOrSnapshot("outlet", getOwnOutlet);
       if (cancelled) return;
-      if (res.success === true) {
+      if (res) {
         setReceiptConfig(outletToReceiptConfig(res.data));
         const approval = res.data.settings?.approval;
         setApprovalModes({
@@ -691,7 +712,7 @@ export function PosShell() {
     return () => {
       cancelled = true;
     };
-  }, [session]);
+  }, [session, online]);
 
   // Phase 2.2 — toast warnings 30 + 15 minutes before expectedCloseTime kalau
   // masih ada open bills. Polling tiap 30s di shell yang aktif. Dedupe via ref
@@ -758,20 +779,20 @@ export function PosShell() {
     let cancelled = false;
     async function load() {
       const [menuRes, catRes, modRes] = await Promise.all([
-        listMenuItemsAction({ activeOnly: true }),
-        listCategoriesAction(),
-        listModifiersAction(),
+        loadOrSnapshot("menu", () => listMenuItemsAction({ activeOnly: true })),
+        loadOrSnapshot("categories", listCategoriesAction),
+        loadOrSnapshot("modifiers", listModifiersAction),
       ]);
       if (cancelled) return;
-      if (isOk(menuRes)) setMenuItems(menuRes.data.items);
-      if (isOk(catRes)) setCategories(catRes.data.items);
-      if (isOk(modRes)) {
+      if (menuRes) setMenuItems(menuRes.data.items);
+      if (catRes) setCategories(catRes.data.items);
+      if (modRes) {
         // Build categoryId → applicable modifiers map.
         // appliesToCategories=null/empty = global (applies to ALL); otherwise
         // only included categoryIds. Mahakan currently has no global mods.
         const map: Record<string, Modifier[]> = {};
         const all = modRes.data.items;
-        if (isOk(catRes)) {
+        if (catRes) {
           for (const c of catRes.data.items) {
             map[c.id] = all.filter(
               (m) =>
@@ -789,7 +810,7 @@ export function PosShell() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [online]);
 
   // ==================== Derived ====================
 
@@ -838,6 +859,42 @@ export function PosShell() {
   if (!session) return null;
 
   // ==================== Handlers ====================
+
+  /** Says so and returns true when a feature cannot work right now. */
+  function needsInternet(what: string): boolean {
+    if (online) return false;
+    toast.error(`${what} butuh internet. Coba lagi setelah penanda di atas kembali Online.`);
+    return true;
+  }
+
+  /** Sales still on the tablet would miss this shift's cash count: send first. */
+  async function requestCloseShift() {
+    if (needsInternet("Tutup shift")) return;
+    const isWaiting = (await unsentOps()).some(isMoneyOp);
+    if (isWaiting) await syncQueue();
+    const left = (await unsentOps()).filter(isMoneyOp).length;
+    if (
+      left > 0 &&
+      !(await confirm({
+        title: `${left} transaksi belum terkirim`,
+        message: "Kalau shift ditutup sekarang, transaksi itu tidak ikut hitungan kas shift ini.",
+        note: "Ketuk penanda di atas layar untuk melihat dan mengirimnya.",
+        confirmLabel: "Tetap tutup shift",
+        tone: "danger",
+      }))
+    ) {
+      return;
+    }
+    setCloseShiftOpen(true);
+  }
+
+  /** Same id on every retry of the same draft, so it is recorded once. */
+  function opIdFor(draftId: string, type: string): string {
+    const key = `${draftId}:${type}`;
+    const id = opIdsRef.current.get(key) ?? crypto.randomUUID();
+    opIdsRef.current.set(key, id);
+    return id;
+  }
 
   function openDraft(draftId: string) {
     setRightPanel({ kind: "cart", draftId });
@@ -920,6 +977,7 @@ export function PosShell() {
     // continues to work unchanged.
     const discount: Discount = { type: "fixed", value: computedDiscount };
     const reason = `Promo: ${promo.name}`;
+    if (promo.requiresApproval && needsInternet("Promo dengan persetujuan")) return;
     if (promo.requiresApproval) {
       setPendingDiscount({ discount, reason, promoId: promo.id });
       setApproverOpen(true);
@@ -937,7 +995,7 @@ export function PosShell() {
   }
 
   async function handleOpenRedeem() {
-    if (!activeDraft) return;
+    if (!activeDraft || needsInternet("Tukar poin")) return;
     if (!activeDraft.customerPhone) {
       toast.error("Input nomor HP member dulu di Order Baru");
       return;
@@ -1131,50 +1189,81 @@ export function PosShell() {
     setPaymentError(null);
 
     try {
-      const itemsPayload = activeDraft.items.map((item) => ({
-        menuItemId: item.menuItemId,
-        variant: item.variant,
-        quantity: item.quantity,
-        unitPrice: item.unitPrice,
-        modifiersPriceDelta: item.modifiersPriceDelta,
-        subtotal: item.subtotal,
-        note: item.note,
-        openPriceNote: item.openPriceNote,
-        modifiers: item.modifiers.map((m) => ({
-          modifierSlug: m.modifierSlug,
-          selectedValue: m.selectedValue,
-          priceDelta: m.priceDelta,
-        })),
-      }));
+      const lines = withLineIds(activeDraft.items);
+      const newBillId = opIdFor(activeDraft.id, "open_bill");
+      const payload: SaveOpenBillInput = {
+        clientRefId: newBillId,
+        shiftId: shift.id,
+        cashierId: session.user.id,
+        pagerNumber: activeDraft.pagerNumber,
+        orderType: activeDraft.orderType,
+        customerName: activeDraft.customerName,
+        customerPhone: activeDraft.customerPhone,
+        note: activeDraft.billNote,
+        items: toItemInputs(lines),
+        subtotal,
+        discountType: activeDraft.discount?.type ?? null,
+        discountValue: activeDraft.discount?.value ?? null,
+        discountAmount,
+        discountReason: activeDraft.discountReason,
+        total,
+        discountApproverToken: activeDraft.discountApproverToken ?? undefined,
+        complimentPin: activeDraft.complimentPin ?? undefined,
+        promoId: activeDraft.promoId,
+        crewId: crew?.id,
+      };
 
       if (activeDraft.editingBillId) {
         // EDIT path — replace items on existing open bill.
-        const res = await editOpenBill({
-          transactionId: activeDraft.editingBillId,
-          customerName: activeDraft.customerName,
-          customerPhone: activeDraft.customerPhone,
-          note: activeDraft.billNote,
-          items: itemsPayload,
-          subtotal,
-          discountType: activeDraft.discount?.type ?? null,
-          discountValue: activeDraft.discount?.value ?? null,
-          discountAmount,
-          discountReason: activeDraft.discountReason,
-          total,
-          crewId: crew?.id,
-          discountApproverToken:
-            activeDraft.discountApproverToken ?? undefined,
-          complimentPin:
-            activeDraft.complimentPin ?? undefined,
-          promoId: activeDraft.promoId,
-          editReason: editReason ?? "",
-        });
-        if (!res.success) {
-          setPaymentError(res.error.message);
-          toast.error(res.error.message);
+        const billId = activeDraft.editingBillId;
+        const base =
+          openBills.find((b) => b.id === billId) ??
+          localTransaction({ id: billId, outletId: session.user.outletId, lines, payload });
+        const res = await submitOp(
+          {
+            type: "edit_bill",
+            id: opIdFor(activeDraft.id, "edit_bill"),
+            payload: {
+              transactionId: billId,
+              customerName: payload.customerName,
+              customerPhone: payload.customerPhone,
+              note: payload.note,
+              items: payload.items,
+              subtotal,
+              discountType: payload.discountType,
+              discountValue: payload.discountValue,
+              discountAmount,
+              discountReason: payload.discountReason,
+              total,
+              crewId: crew?.id,
+              discountApproverToken: payload.discountApproverToken,
+              complimentPin: payload.complimentPin,
+              promoId: payload.promoId,
+              editReason: editReason ?? "",
+            },
+          },
+          {
+            ...base,
+            customerName: payload.customerName ?? null,
+            note: payload.note ?? null,
+            items: localItems(billId, lines, new Date()),
+            subtotal,
+            discountType: payload.discountType,
+            discountValue: payload.discountValue,
+            discountAmount,
+            discountReason: payload.discountReason,
+            total,
+            promoId: payload.promoId ?? null,
+          },
+        );
+        if (res.status === "refused") {
+          setPaymentError(res.message);
+          toast.error(res.message);
           return;
         }
-        toast.success(`Open bill ${res.data.transactionNumber} di-update.`);
+        toast.success(
+          `Bill ${res.data.transactionNumber} di-update${res.status === "queued" ? QUEUED_SUFFIX : "."}`,
+        );
         removeDraft(activeDraft.id);
         setRightPanel({ kind: "idle" });
         setHistoryRefreshKey((k) => k + 1);
@@ -1193,38 +1282,38 @@ export function PosShell() {
       }
 
       // CREATE path — fresh open bill.
-      const payload = {
-        clientRefId: crypto.randomUUID(),
-        shiftId: shift.id,
-        cashierId: session.user.id,
-        pagerNumber: activeDraft.pagerNumber,
-        orderType: activeDraft.orderType,
-        customerName: activeDraft.customerName,
-        customerPhone: activeDraft.customerPhone,
-        note: activeDraft.billNote,
-        items: itemsPayload,
-        subtotal,
-        discountType: activeDraft.discount?.type ?? null,
-        discountValue: activeDraft.discount?.value ?? null,
-        discountAmount,
-        discountReason: activeDraft.discountReason,
-        total,
-        discountApproverToken: activeDraft.discountApproverToken ?? undefined,
-        complimentPin:
-          activeDraft.complimentPin ?? undefined,
-        promoId: activeDraft.promoId,
-        crewId: crew?.id,
-      };
-      const res = await saveAsOpenBill(payload);
-      if (!res.success) {
-        setPaymentError(res.error.message);
-        toast.error(res.error.message);
+      const pagerHolder = !online
+        ? openBills.find(
+            (b) => b.pagerNumber !== null && b.pagerNumber === activeDraft.pagerNumber,
+          )
+        : undefined;
+      if (pagerHolder) {
+        // Online the server checks this.
+        toast.error(
+          `Pager ${pagerHolder.pagerNumber} masih dipakai bill lain. Pilih nomor pager lain.`,
+        );
+        return;
+      }
+      const res = await submitOp(
+        { type: "open_bill", id: newBillId, payload },
+        localTransaction({
+          id: newBillId,
+          outletId: session.user.outletId,
+          lines,
+          payload,
+        }),
+      );
+      if (res.status === "refused") {
+        setPaymentError(res.message);
+        toast.error(res.message);
         return;
       }
       toast.success(
-        `Open bill ${res.data.transactionNumber} disimpan. Customer bayar nanti via tab Bill Aktif.`,
+        res.status === "queued"
+          ? `Bill ${res.data.transactionNumber} disimpan${QUEUED_SUFFIX}`
+          : `Open bill ${res.data.transactionNumber} disimpan. Customer bayar nanti via tab Bill Aktif.`,
       );
-      logCartCommit(activeDraft, shift.id, { transactionId: res.data.id });
+      logCartCommit(activeDraft, shift.id, commitRef(res));
       removeDraft(activeDraft.id);
       setRightPanel({ kind: "idle" });
       setHistoryRefreshKey((k) => k + 1);
@@ -1232,6 +1321,68 @@ export function PosShell() {
     } finally {
       paymentInFlightRef.current = false;
       setPaymentSubmitting(false);
+    }
+  }
+
+  /** Record the draft as a paid sale and show the result. */
+  async function processSale(
+    draft: NonNullable<typeof activeDraft>,
+    activeShift: Shift,
+    crew: PosCrew | undefined,
+    pay: Pick<CreateTransactionInput, "paymentMethod" | "cashReceived" | "cashChange" | "splits">,
+  ) {
+    const lines = withLineIds(draft.items);
+    const id = opIdFor(draft.id, "sale");
+    const payload: CreateTransactionInput = {
+      clientRefId: id,
+      shiftId: activeShift.id,
+      cashierId: session!.user.id,
+      pagerNumber: draft.pagerNumber,
+      orderType: draft.orderType,
+      customerName: draft.customerName,
+      customerPhone: draft.customerPhone,
+      note: draft.billNote,
+      items: toItemInputs(lines),
+      subtotal,
+      discountType: draft.discount?.type ?? null,
+      discountValue: draft.discount?.value ?? null,
+      discountAmount,
+      discountReason: draft.discountReason,
+      total,
+      ...pay,
+      discountApproverToken: draft.discountApproverToken ?? undefined,
+      complimentPin: draft.complimentPin ?? undefined,
+      loyaltyPointsRedeemed: draft.loyaltyPointsRedeemed,
+      promoId: draft.promoId,
+      crewId: crew?.id,
+    };
+    const res = await submitOp(
+      { type: "sale", id, payload },
+      localTransaction({ id, outletId: session!.user.outletId, lines, payload }),
+    );
+    if (res.status === "refused") {
+      setPaymentError(res.message);
+      return;
+    }
+    logCartCommit(draft, activeShift.id, commitRef(res));
+    removeDraft(draft.id);
+    /* Sesi AE-28 — bump right away: Pesanan and Riwayat must show the sale
+     * without waiting for "Selesai". */
+    setHistoryRefreshKey((k) => k + 1);
+    setSplitBuilderOpen(false);
+    setRightPanel({ kind: "paid", trx: res.data });
+    if (res.status === "sent") {
+      toast.success(`Transaksi ${res.data.transactionNumber} berhasil`);
+    }
+    /* Only the customer receipt prints by itself; kitchen and bar tickets are
+     * printed from Pesanan when staff are ready to call the order. */
+    if (receiptConfig && pay.paymentMethod !== "split") {
+      void printTickets(
+        res.data,
+        crew?.name ?? session!.user.name,
+        ["customer"],
+        receiptConfig,
+      );
     }
   }
 
@@ -1260,58 +1411,12 @@ export function PosShell() {
     setPaymentError(null);
 
     try {
-      const payload = {
-        clientRefId: crypto.randomUUID(),
-        shiftId: shift.id,
-        cashierId: session!.user.id,
-        pagerNumber: activeDraft.pagerNumber,
-        orderType: activeDraft.orderType,
-        customerName: activeDraft.customerName,
-        customerPhone: activeDraft.customerPhone,
-        note: activeDraft.billNote,
-        items: activeDraft.items.map((item) => ({
-          menuItemId: item.menuItemId,
-          variant: item.variant,
-          quantity: item.quantity,
-          unitPrice: item.unitPrice,
-          modifiersPriceDelta: item.modifiersPriceDelta,
-          subtotal: item.subtotal,
-          note: item.note,
-          openPriceNote: item.openPriceNote,
-          modifiers: item.modifiers.map((m) => ({
-            modifierSlug: m.modifierSlug,
-            selectedValue: m.selectedValue,
-            priceDelta: m.priceDelta,
-          })),
-        })),
-        subtotal,
-        discountType: activeDraft.discount?.type ?? null,
-        discountValue: activeDraft.discount?.value ?? null,
-        discountAmount,
-        discountReason: activeDraft.discountReason,
-        total,
-        paymentMethod: "split" as PaymentMethod,
+      await processSale(activeDraft, shift, crew, {
+        paymentMethod: "split",
         cashReceived: null,
         cashChange: null,
-        discountApproverToken: activeDraft.discountApproverToken ?? undefined,
-        complimentPin:
-          activeDraft.complimentPin ?? undefined,
-        loyaltyPointsRedeemed: activeDraft.loyaltyPointsRedeemed,
-        promoId: activeDraft.promoId,
         splits,
-        crewId: crew?.id,
-      };
-
-      const res = await createTransaction(payload);
-      if (!isOk(res)) {
-        setPaymentError(res.error.message);
-        return;
-      }
-      logCartCommit(activeDraft, shift.id, { transactionId: res.data.id });
-      removeDraft(activeDraft.id);
-      setHistoryRefreshKey((k) => k + 1);
-      setSplitBuilderOpen(false);
-      setRightPanel({ kind: "paid", trx: res.data });
+      });
     } finally {
       paymentInFlightRef.current = false;
       setPaymentSubmitting(false);
@@ -1342,110 +1447,11 @@ export function PosShell() {
     setPaymentError(null);
 
     try {
-      const payload = {
-        clientRefId: crypto.randomUUID(),
-        shiftId: shift.id,
-        cashierId: session!.user.id,
-        pagerNumber: activeDraft.pagerNumber,
-        orderType: activeDraft.orderType,
-        customerName: activeDraft.customerName,
-        customerPhone: activeDraft.customerPhone,
-        note: activeDraft.billNote,
-        items: activeDraft.items.map((item) => ({
-          menuItemId: item.menuItemId,
-          variant: item.variant,
-          quantity: item.quantity,
-          unitPrice: item.unitPrice,
-          modifiersPriceDelta: item.modifiersPriceDelta,
-          subtotal: item.subtotal,
-          note: item.note,
-          openPriceNote: item.openPriceNote,
-          modifiers: item.modifiers.map((m) => ({
-            modifierSlug: m.modifierSlug,
-            selectedValue: m.selectedValue,
-            priceDelta: m.priceDelta,
-          })),
-        })),
-        subtotal,
-        discountType: activeDraft.discount?.type ?? null,
-        discountValue: activeDraft.discount?.value ?? null,
-        discountAmount,
-        discountReason: activeDraft.discountReason,
-        total,
+      await processSale(activeDraft, shift, crew, {
         paymentMethod,
         cashReceived: paymentMethod === "cash" ? cashReceived : null,
         cashChange: paymentMethod === "cash" ? cashChange : null,
-        discountApproverToken: activeDraft.discountApproverToken ?? undefined,
-        complimentPin:
-          activeDraft.complimentPin ?? undefined,
-        loyaltyPointsRedeemed: activeDraft.loyaltyPointsRedeemed,
-        promoId: activeDraft.promoId,
-        crewId: crew?.id,
-      };
-
-      // Offline path: queue locally, drop the draft, show offline-paid screen.
-      // Server will process it via clientRefId idempotency once back online.
-      if (typeof navigator !== "undefined" && !navigator.onLine) {
-        try {
-          await queuePendingTransaction(payload);
-          logCartCommit(activeDraft, shift.id, { clientRefId: payload.clientRefId });
-          removeDraft(activeDraft.id);
-          toast.info("Offline — transaksi tersimpan lokal, ter-sync nanti");
-          setRightPanel({ kind: "idle" });
-        } catch (e) {
-          const message =
-            e instanceof Error ? e.message : "Gagal queue offline";
-          setPaymentError(message);
-        }
-        return;
-      }
-
-      try {
-        const res = await createTransaction(payload);
-        if (!isOk(res)) {
-          setPaymentError(res.error.message);
-          return;
-        }
-        logCartCommit(activeDraft, shift.id, { transactionId: res.data.id });
-        removeDraft(activeDraft.id);
-        // Sesi AE-28 — CRITICAL FIX: bump historyRefreshKey langsung
-        // setelah createTransaction sukses. Tanpa bump, Pesanan +
-        // Riwayat panel pakai cached data (stale sampai 30s tick),
-        // sehingga owner test "bayar cash → cek tab Pesanan" lihat
-        // kosong. Sebelumnya hanya handleFinishOrder yang bump (saat
-        // user klik Selesai), tapi user kadang langsung tab-switch.
-        setHistoryRefreshKey((k) => k + 1);
-        setRightPanel({ kind: "paid", trx: res.data });
-        toast.success(`Transaksi ${res.data.transactionNumber} berhasil`);
-
-        // Best-effort: print ONLY customer receipt automatically. Kitchen + bar
-        // tickets are printed manually via the Pesanan queue tab — kasir tears
-        // the customer struk for hand-off, then triggers prep tickets when ready
-        // to call the order out to staff. Pass receiptConfig so outlet-level
-        // edits (header/footer/wifi) appear on the printed struk. Skip silently
-        // if outlet config not yet loaded — kasir can reprint via Riwayat later.
-        if (receiptConfig) {
-          void printTickets(
-            res.data,
-            crew?.name ?? session!.user.name,
-            ["customer"],
-            receiptConfig,
-          );
-        }
-      } catch (e) {
-        // Network error mid-flight: queue and surface as offline-paid.
-        try {
-          await queuePendingTransaction(payload);
-          logCartCommit(activeDraft, shift.id, { clientRefId: payload.clientRefId });
-          removeDraft(activeDraft.id);
-          toast.info("Koneksi terputus — transaksi tersimpan, ter-sync nanti");
-          setRightPanel({ kind: "idle" });
-        } catch {
-          setPaymentError(
-            e instanceof Error ? e.message : "Gagal proses transaksi",
-          );
-        }
-      }
+      });
     } finally {
       paymentInFlightRef.current = false;
       setPaymentSubmitting(false);
@@ -1454,7 +1460,11 @@ export function PosShell() {
 
   function handleFinishOrder() {
     if (rightPanel.kind === "paid") {
-      void markServed(rightPanel.trx.id);
+      const payload = { transactionId: rightPanel.trx.id, status: "served" as const };
+      void submitOp(
+        { type: "prep", id: crypto.randomUUID(), payload },
+        applyPrep(rightPanel.trx, payload),
+      );
     }
     setRightPanel({ kind: "idle" });
     setHistoryRefreshKey((k) => k + 1);
@@ -1469,6 +1479,8 @@ export function PosShell() {
     tab === "petty_cash" && !pettyCashEnabled ? "cashier" : tab;
 
   async function handleLogout() {
+    // Logging back in is impossible without internet: the POS would be locked out.
+    if (needsInternet("Keluar akun")) return;
     await logout("/pin");
   }
 
@@ -1500,7 +1512,9 @@ export function PosShell() {
     paymentSubmitting ||
     (gate?.level === "soft" && rightPanel.kind === "paying");
 
-  if (gate && gateDecision.blocking && !gateDeferredForPayment) {
+  /* Closing a shift needs the server, so offline the lock would only leave the
+   * cashier with a dead POS. It returns by itself once the line is back. */
+  if (online && gate && gateDecision.blocking && !gateDeferredForPayment) {
     return (
       <div
         data-pos-kiosk
@@ -1538,7 +1552,6 @@ export function PosShell() {
                     )
                   }
                   onCountChange={(n) => {
-                    setOpenBillsCount(n);
                     if (n === 0) {
                       setGateBillsOpen(false);
                       void refreshGate();
@@ -1560,12 +1573,8 @@ export function PosShell() {
               0,
               gate.thresholds.maxSnoozes - gateSnoozeCount,
             )}
-            closeError={
-              online
-                ? null
-                : "Tablet sedang offline. Menutup shift butuh koneksi — sambungkan WiFi dulu, layar ini lanjut sendiri setelah tersambung."
-            }
-            onRequestCloseShift={() => setCloseShiftOpen(true)}
+            closeError={null}
+            onRequestCloseShift={() => void requestCloseShift()}
             onOpenBills={() => setGateBillsOpen(true)}
             onSnooze={() => {
               setGateSnoozeCount((n) => n + 1);
@@ -1590,8 +1599,7 @@ export function PosShell() {
               onClose={() => setCloseShiftOpen(false)}
               onClosed={async () => {
                 setCloseShiftOpen(false);
-                const res = await getActiveShift();
-                if (isOk(res)) setShift(res.data);
+                await reloadShift();
                 await refreshGate();
                 /* Gerbang selesai — langsung tawarkan shift hari ini supaya
                  * kasir tidak perlu mencari tab Shift sendiri. */
@@ -1604,6 +1612,7 @@ export function PosShell() {
           </Suspense>
         ) : null}
 
+        {confirmDialog}
         {gate.shift ? (
           <EmergencyCloseShiftModal
             open={gateEmergencyOpen}
@@ -1612,8 +1621,7 @@ export function PosShell() {
             onClose={() => setGateEmergencyOpen(false)}
             onClosed={async () => {
               setGateEmergencyOpen(false);
-              const res = await getActiveShift();
-              if (isOk(res)) setShift(res.data);
+              await reloadShift();
               await refreshGate();
               setOpenShiftOpen(true);
             }}
@@ -1645,7 +1653,11 @@ export function PosShell() {
        * landing). Panel lain di-lazy wrapped Suspense. Spinner one-time
        * saat chunk fetch pertama; setelah loaded, cached browser-side. */}
       <main className="flex-1 min-w-0 overflow-hidden">
-        {effectiveTab === "dashboard" ? (
+        {!online && effectiveTab === "history" ? (
+          <OfflineHistory />
+        ) : !online && ONLINE_ONLY_TABS[effectiveTab] ? (
+          <OnlineOnly what={ONLINE_ONLY_TABS[effectiveTab]} />
+        ) : effectiveTab === "dashboard" ? (
           <PosDashboardView cashierName={session.user.name} />
         ) : effectiveTab === "cashier" ? (
           <CashierMiddle
@@ -1682,7 +1694,6 @@ export function PosShell() {
                   setTab("cashier");
                   setRightPanel({ kind: "cart", draftId: id });
                 }}
-                onCountChange={setOpenBillsCount}
                 onBillPaid={(trx) => {
                   // Sesi AE-26 — CRITICAL FIX: bump historyRefreshKey supaya
                   // Pesanan + History segera refetch. Sebelumnya hanya
@@ -1710,7 +1721,7 @@ export function PosShell() {
                 shift={shift}
                 loading={shiftLoading}
                 onRequestOpenShift={() => setOpenShiftOpen(true)}
-                onRequestCloseShift={() => setCloseShiftOpen(true)}
+                onRequestCloseShift={() => void requestCloseShift()}
               />
             ) : effectiveTab === "petty_cash" ? (
               <PettyCashPanel />
@@ -1807,7 +1818,11 @@ export function PosShell() {
               }}
               onEditNote={(id) => setNoteEditingId(id)}
               onOpenDiscount={() => setPromoPickerOpen(true)}
-              onOpenCompliment={() => setComplimentModalOpen(true)}
+              onOpenCompliment={() => {
+                // The owner approves their own compliment; staff need the PIN checked.
+                if (session.user.role !== "owner" && needsInternet("Compliment")) return;
+                setComplimentModalOpen(true);
+              }}
               onOpenRedeem={handleOpenRedeem}
               redeemLoading={redeemLoading}
               onSaveAsOpenBill={handleSaveAsOpenBill}
@@ -1969,6 +1984,7 @@ export function PosShell() {
       ) : null}
 
       {/* MODALS */}
+      {confirmDialog}
       <NewOrderModal
         open={newOrderOpen}
         onClose={() => {
@@ -2059,6 +2075,7 @@ export function PosShell() {
       <OpenShiftModal
         open={openShiftOpen}
         userId={session.user.id}
+        outletId={session.user.outletId}
         menuItems={menuItems}
         categories={categories}
         role={session.user.role}
@@ -2071,8 +2088,7 @@ export function PosShell() {
         onClose={() => setOpenShiftOpen(false)}
         onOpened={async () => {
           setOpenShiftOpen(false);
-          const res = await getActiveShift();
-          if (isOk(res)) setShift(res.data);
+          await reloadShift();
         }}
       />
       {shift ? (
@@ -2086,8 +2102,7 @@ export function PosShell() {
           onClose={() => setCloseShiftOpen(false)}
           onClosed={async () => {
             setCloseShiftOpen(false);
-            const res = await getActiveShift();
-            if (isOk(res)) setShift(res.data);
+            await reloadShift();
           }}
           onOpenSettings={() => setTab("settings")}
         />

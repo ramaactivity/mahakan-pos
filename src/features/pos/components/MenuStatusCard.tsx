@@ -19,6 +19,7 @@ import {
 } from "@/components/ui";
 import { isOk, toggleSoldOut, type Category, type MenuItem } from "@/features/menu";
 import { formatRupiah } from "@/lib/format";
+import { isOnline } from "@/lib/offline/connection";
 import { cn } from "@/lib/utils";
 
 interface MenuStatusCardProps {
@@ -77,6 +78,10 @@ export function MenuStatusCard({
 
   async function handleToggle(item: MenuItem) {
     if (pending[item.id]) return;
+    if (!isOnline()) {
+      toast.error("Menandai menu habis butuh internet.");
+      return;
+    }
     setPending((p) => ({ ...p, [item.id]: true }));
     // Optimistic update — flip immediately, rollback on error.
     onItemUpdated({ ...item, isSoldOut: !item.isSoldOut });

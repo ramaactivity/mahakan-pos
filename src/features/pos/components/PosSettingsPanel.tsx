@@ -2,33 +2,26 @@
 
 import { useEffect, useState } from "react";
 import {
-  CheckCircle2,
-  CloudOff,
   Cloud,
   EyeOff,
   Info,
-  Loader2,
   Printer,
-  RefreshCw,
   Settings as SettingsIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   Badge,
-  Button,
   Card,
   CardDescription,
   CardHeader,
   CardTitle,
-  toast,
 } from "@/components/ui";
 import { PrinterControls } from "@/features/printer/PrinterControls";
 import { useSession } from "@/features/auth/SessionProvider";
 import { getOwnOutlet, type Outlet } from "@/features/outlets";
-import { isOk, type Category, type MenuItem } from "@/features/menu";
-import { useOnlineStatus } from "@/lib/useOnlineStatus";
-import { countPendingTransactions } from "@/lib/offline/queue";
-import { syncPendingTransactions } from "@/lib/offline/sync";
+import type { Category, MenuItem } from "@/features/menu";
+import { loadOrSnapshot } from "@/lib/offline/snapshots";
+import { OfflineList } from "./OfflinePanels";
 import type { Shift } from "@/features/shifts";
 import { MenuStatusCard } from "./MenuStatusCard";
 
@@ -141,99 +134,17 @@ function PrinterCard() {
 }
 
 function SyncCard() {
-  const online = useOnlineStatus();
-  const [pendingCount, setPendingCount] = useState(0);
-  const [syncing, setSyncing] = useState(false);
-
-  async function refresh() {
-    try {
-      setPendingCount(await countPendingTransactions());
-    } catch {
-      setPendingCount(0);
-    }
-  }
-
-  useEffect(() => {
-    // Initial + interval refresh from external IDB source.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void refresh();
-    const id = window.setInterval(() => void refresh(), 10_000);
-    return () => window.clearInterval(id);
-  }, []);
-
-  async function handleSyncNow() {
-    if (syncing || !online || pendingCount === 0) return;
-    setSyncing(true);
-    try {
-      const summary = await syncPendingTransactions();
-      if (summary.succeeded > 0) {
-        toast.success(`${summary.succeeded} transaksi tersinkron`);
-      }
-      if (summary.failed > 0) {
-        toast.error(`${summary.failed} transaksi gagal sync`);
-      }
-      if (summary.attempted === 0) {
-        toast.info("Tidak ada transaksi pending");
-      }
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Sync gagal");
-    } finally {
-      setSyncing(false);
-      await refresh();
-    }
-  }
-
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Sinkronisasi Offline</CardTitle>
+        <CardTitle>Transaksi Offline</CardTitle>
         <CardDescription>
-          Status koneksi internet dan transaksi yang masih nunggu di-upload
-          ke server.
+          Dikirim otomatis begitu internet kembali. Ketuk penanda di atas layar
+          untuk mengirim ulang yang perlu dicek.
         </CardDescription>
       </CardHeader>
-      <div className="space-y-4 px-6 pb-6">
-        <div className="flex flex-wrap items-center gap-3">
-          {online ? (
-            <Badge variant="success">
-              <Cloud className="size-3.5" aria-hidden /> Online
-            </Badge>
-          ) : (
-            <Badge variant="warning">
-              <CloudOff className="size-3.5" aria-hidden /> Offline
-            </Badge>
-          )}
-
-          {pendingCount > 0 ? (
-            <Badge variant="info">
-              {pendingCount} transaksi pending
-            </Badge>
-          ) : (
-            <Badge variant="neutral">
-              <CheckCircle2 className="size-3.5" aria-hidden /> Semua tersinkron
-            </Badge>
-          )}
-        </div>
-
-        <Button
-          onClick={handleSyncNow}
-          disabled={!online || syncing || pendingCount === 0}
-          loading={syncing}
-          variant="outline"
-        >
-          {syncing ? (
-            <Loader2 className="size-4 animate-spin" aria-hidden />
-          ) : (
-            <RefreshCw className="size-4" aria-hidden />
-          )}
-          {syncing ? "Sinkronisasi…" : "Sinkronisasi sekarang"}
-        </Button>
-
-        <p className="text-xs text-neutral-500">
-          Pas offline, transaksi tetap bisa di-bayar dan disimpan lokal.
-          Saat internet kembali, sistem otomatis upload — tombol ini cuma
-          buat trigger manual kalau mau yakin.
-        </p>
+      <div className="px-6 pb-6">
+        <OfflineList />
       </div>
     </Card>
   );
@@ -249,9 +160,8 @@ function AboutCard({ shift }: AboutCardProps) {
 
   useEffect(() => {
     let cancelled = false;
-    getOwnOutlet().then((res) => {
-      if (cancelled) return;
-      if (isOk(res)) setOutlet(res.data);
+    void loadOrSnapshot("outlet", getOwnOutlet).then((res) => {
+      if (!cancelled && res) setOutlet(res.data);
     });
     return () => {
       cancelled = true;

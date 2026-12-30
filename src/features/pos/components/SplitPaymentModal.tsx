@@ -11,15 +11,14 @@ import {
   QrCode,
 } from "lucide-react";
 import { Badge, Button, Modal, Spinner, toast } from "@/components/ui";
-import {
-  addSplitPayment,
-  getSplitBreakdown,
-  isOk,
-  type SplitKind,
-  type SplitPaymentBreakdown,
-  type TransactionItem,
-  type TransactionWithItems,
+import type {
+  SplitKind,
+  SplitPaymentBreakdown,
+  TransactionItem,
+  TransactionWithItems,
 } from "@/features/transactions";
+import { loadBreakdown, localSplit, splitBreakdownOf } from "@/features/pos/offline/local";
+import { submitOp } from "@/features/pos/offline/submit";
 import type { ReceiptConfig } from "@/lib/printer/print-transaction";
 import { printTickets } from "@/lib/printer/print-transaction";
 import { formatRupiah } from "@/lib/format";
@@ -113,9 +112,9 @@ export function SplitPaymentModal({
     setError(null);
     setSubmitting(false);
     void (async () => {
-      const res = await getSplitBreakdown(bill.id);
+      const res = await loadBreakdown(bill);
       if (cancelled) return;
-      if (isOk(res)) setBreakdown(res.data);
+      setBreakdown(res);
       setBreakdownLoading(false);
     })();
     return () => {
@@ -194,7 +193,8 @@ export function SplitPaymentModal({
             .map(([id, q]) => ({ transactionItemId: id, quantity: q }))
         : undefined;
 
-    const res = await addSplitPayment({
+    const splitId = crypto.randomUUID();
+    const payload = {
       transactionId: bill.id,
       amount: effectiveAmount,
       paymentMethod,
@@ -203,10 +203,26 @@ export function SplitPaymentModal({
       splitKind,
       items: itemsPayload,
       crewId: crew?.id,
-    });
+    };
+    const res = await submitOp(
+      { type: "split_bill", id: splitId, payload },
+      {
+        ...bill,
+        ...(willClose
+          ? {
+              status: "paid" as const,
+              paymentMethod: "split" as const,
+              cashReceived: null,
+              cashChange: null,
+              paidCrewId: crew?.id ?? null,
+            }
+          : {}),
+        splits: [...(breakdown?.splits ?? []), localSplit(splitId, bill, payload, new Date())],
+      },
+    );
 
-    if (!isOk(res)) {
-      setError(res.error.message);
+    if (res.status === "refused") {
+      setError(res.message);
       setSubmitting(false);
       return;
     }
@@ -232,6 +248,13 @@ export function SplitPaymentModal({
     );
 
     setSubmitting(false);
+    if (res.data.status === "open") {
+      // Ready for the next guest: what is left, not what was left.
+      setBreakdown(splitBreakdownOf(res.data));
+      setAmountInput("");
+      setCashInput("");
+      setPerMenuQty({});
+    }
     onSplitAdded(res.data);
   }
 

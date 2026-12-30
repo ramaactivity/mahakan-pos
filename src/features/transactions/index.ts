@@ -12,6 +12,7 @@ export type {
   OrderType,
   Paginated,
   PaymentMethod,
+  PosOpContext,
   RefundTransactionInput,
   RefundTransactionPartialInput,
   RefundTransactionPartialItem,

@@ -22,7 +22,8 @@ import { consumeApproverToken } from "@/lib/auth/approver";
 import { logAudit } from "@/lib/audit/logger";
 import { crewMeta, crewSuffix, resolveCrew } from "@/features/crew/server";
 import { logAndSanitize } from "@/lib/server-error";
-import { todayWibRangeUtc, toJakartaDateOnly } from "@/lib/date";
+import { toJakartaDateOnly, wibDayRangeUtc } from "@/lib/date";
+import { resolveOccurredAt } from "@/features/transactions/helpers";
 import { jakartaMinutesOf } from "@/lib/tz";
 import {
   CROSS_DAY_NOTE_MIN,
@@ -192,8 +193,15 @@ export async function listShifts(
 
 export async function openShift(
   input: OpenShiftInput,
+  /** Sent through /api/v1/pos/ops: the tablet picks the shift id;
+   * `occurredAt` is set when the shift was opened while offline. */
+  opts: { op?: { id: string; occurredAt: Date | null } } = {},
 ): Promise<ApiResult<Shift>> {
   const session = await requireSession();
+  const replay = opts.op?.occurredAt ?? null;
+  const openedAt = replay
+    ? resolveOccurredAt(replay, new Date(Date.now() - 3 * 24 * 60 * 60 * 1000))
+    : new Date();
 
   if (!hasPermission(session.user.role, "shift.open_own")) {
     return fail("FORBIDDEN", "Tidak punya hak buka shift");
@@ -207,8 +215,14 @@ export async function openShift(
     );
   }
   const openCrewCheck = await resolveCrew(session.user.outletId, parsed.data.crewId);
-  if (!openCrewCheck.ok) return fail(openCrewCheck.code, openCrewCheck.message);
-  const openCrew = openCrewCheck.crew;
+  if (!openCrewCheck.ok && !replay) return fail(openCrewCheck.code, openCrewCheck.message);
+  const openCrew = openCrewCheck.ok ? openCrewCheck.crew : null;
+
+  // Retry of an opening whose answer got lost.
+  if (opts.op) {
+    const done = await fetchShiftById(opts.op.id);
+    if (done && done.outletId === session.user.outletId) return ok(done);
+  }
 
   /* Sesi AE-63 phase10 — Pre-check OUTLET active shift (any user). Schema
    * partial unique index ux_shifts_outlet_active is hard guarantee, but
@@ -218,6 +232,9 @@ export async function openShift(
    * manager TIDAK perlu buka shift sendiri — share shift yang sama. */
   const existing = await fetchActiveShiftForOutlet(session.user.outletId);
   if (existing) {
+    /* Opened offline while another device had already opened one: the outlet
+     * shares a single shift, so the offline sales join the existing one. */
+    if (replay) return ok(existing);
     /* Different user opened? Show info. Same user? Standard already-open msg. */
     if (existing.userId !== session.user.id) {
       return fail(
@@ -232,8 +249,8 @@ export async function openShift(
   // Owner request supaya audit trail bersih + cegah duplikat shift dalam
   // sehari (mis. close → open lagi → forensic tax/payroll jadi rumit).
   // Cek shift apapun (open atau closed) yang dibuka di WIB hari ini.
-  const wibToday = toJakartaDateOnly(new Date());
-  const { from, to } = todayWibRangeUtc();
+  const wibToday = toJakartaDateOnly(openedAt);
+  const { from, to } = wibDayRangeUtc(wibToday);
   const todayShifts = await db
     .select({ id: shifts.id, status: shifts.status })
     .from(shifts)
@@ -267,6 +284,8 @@ export async function openShift(
     const [row] = await db
       .insert(shifts)
       .values({
+        ...(opts.op ? { id: opts.op.id } : {}),
+        ...(replay ? { openedAt } : {}),
         outletId: session.user.outletId,
         userId: session.user.id,
         status: "open",
@@ -281,7 +300,7 @@ export async function openShift(
       entityType: "shift",
       entityId: row.id,
       payload: {
-        summary: `Buka shift — kas awal ${parsed.data.openingCash.toLocaleString("id-ID")}${crewSuffix(openCrew)}`,
+        summary: `Buka shift${replay ? " (offline)" : ""} — kas awal ${parsed.data.openingCash.toLocaleString("id-ID")}${crewSuffix(openCrew)}`,
         after: { openingCash: parsed.data.openingCash },
       },
       metadata: {

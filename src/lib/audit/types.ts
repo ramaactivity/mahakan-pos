@@ -14,6 +14,7 @@ export const AUDIT_EVENT_TYPES = [
   "transaction.discount.applied",
   "transaction.compliment.applied",
   "transaction.open_bill.create",
+  "transaction.offline_sync",
   "transaction.open_bill.close",
   "transaction.open_bill.edit",
   "transaction.open_bill.cancel",

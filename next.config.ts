@@ -5,7 +5,9 @@ const withSerwist = withSerwistInit({
   swSrc: "src/app/sw.ts",
   swDest: "public/sw.js",
   cacheOnNavigation: true,
-  reloadOnOnline: true,
+  // Never reload by itself: it threw away the cart, the open payment screen
+  // and the printer link every time the cafe's internet came back.
+  reloadOnOnline: false,
   // Skip service worker in dev so HMR isn't intercepted
   disable: process.env.NODE_ENV === "development",
 });

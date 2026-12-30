@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useVisibilityAwareInterval } from "@/lib/use-visibility-aware-interval";
 import type { Transaction as TrxType } from "@/features/transactions";
 import {
@@ -23,16 +23,13 @@ import {
   CardContent,
   Input,
   Skeleton,
+  toast,
 } from "@/components/ui";
 import { PrintStationButtons } from "./PrintStationButtons";
 import { SplitPaymentModal } from "./SplitPaymentModal";
-import {
-  getTransactionsByIds,
-  isOk,
-  listTransactionSummaries,
-  type TransactionSummary,
-  type TransactionWithItems,
-} from "@/features/transactions";
+import type { TransactionSummary, TransactionWithItems } from "@/features/transactions";
+import { patchBill, refreshBills, useBills } from "@/features/pos/offline/bills";
+import { useOnlineStatus } from "@/lib/useOnlineStatus";
 import type { ReceiptConfig } from "@/lib/printer/print-transaction";
 import { CloseOpenBillModal } from "./CloseOpenBillModal";
 import { CancelOpenBillDialog } from "./CancelOpenBillDialog";
@@ -79,14 +76,11 @@ export function OpenBillPanel({
   onCountChange,
   onBillPaid,
 }: OpenBillPanelProps) {
-  const [bills, setBills] = useState<TransactionSummary[]>([]);
-  const [loading, setLoading] = useState(true);
+  const online = useOnlineStatus();
+  const { bills, loading } = useBills("open");
   const [tick, setTick] = useState(0);
   // Sesi AE-36 — nowMs untuk urgency calc, di-update tiap 30s (sama dgn tick).
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
-  const [details, setDetails] = useState<Record<string, TransactionWithItems>>(
-    {},
-  );
   const [closingBill, setClosingBill] = useState<TransactionWithItems | null>(
     null,
   );
@@ -100,43 +94,14 @@ export function OpenBillPanel({
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search.trim().toLowerCase(), 200);
   const [filter, setFilter] = useState<"all" | "stale" | "fresh">("all");
-  // Skeleton only on the very first fetch. Background polls (30s tick) and
-  // parent-bumped refreshKey re-fetch silently — keeps card list visible
-  // while kasir is interacting (sesi Z #1: "POS sering refresh sendiri").
-  const hasLoadedOnce = useRef(false);
-
+  // sesi AD-7 — ALL open bills, no date filter: leftovers from yesterday must
+  // stay visible, they block closing the shift.
   useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      if (!hasLoadedOnce.current) setLoading(true);
-      // sesi AD-7 — fetch ALL open bills (no date filter) so cross-day
-      // bills (left over from yesterday or earlier) are visible AND
-      // actionable. Previously today-only filter hid old open bills,
-      // blocking shift close (server-side guard counted them but UI
-      // didn't show them). 100 limit handles up to ~100 stale bills.
-      /* Audit AE-187 — versi ringan (±10 kolom): di-poll 45s sepanjang
-       * hari, tidak perlu full row ~40 kolom. */
-      const res = await listTransactionSummaries({
-        status: "open",
-        limit: 100,
-      });
-      if (cancelled) return;
-      if (isOk(res)) {
-        const sorted = [...res.data.items].sort(
-          (a, b) =>
-            new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
-        );
-        setBills(sorted);
-        onCountChange?.(sorted.length);
-      }
-      setLoading(false);
-      hasLoadedOnce.current = true;
-    }
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [refreshKey, tick, onCountChange]);
+    void refreshBills("open");
+  }, [refreshKey, tick, online]);
+  useEffect(() => {
+    if (!loading) onCountChange?.(bills.length);
+  }, [loading, bills.length, onCountChange]);
 
   // Sesi AE-163 — auto-refresh multi-cashier sync, visibility-aware (pause
   // saat tab hidden, refetch instan saat balik). 30s → 45s. Hemat Fluid CPU.
@@ -146,28 +111,6 @@ export function OpenBillPanel({
     const clockInterval = setInterval(() => setNowMs(Date.now()), 15_000);
     return () => clearInterval(clockInterval);
   }, []);
-
-  // Batch-fetch TransactionWithItems for all missing bills in a single
-  // server call (4 round-trips total vs the previous N×3-4 sequential).
-  // Galih ask #7 — addresses "loading open bill lama" perceptibly.
-  useEffect(() => {
-    let cancelled = false;
-    async function loadDetails() {
-      const missingIds = bills.filter((b) => !details[b.id]).map((b) => b.id);
-      if (missingIds.length === 0) return;
-      const res = await getTransactionsByIds(missingIds);
-      if (cancelled) return;
-      if (isOk(res)) {
-        const fetched: Record<string, TransactionWithItems> = {};
-        for (const t of res.data) fetched[t.id] = t;
-        setDetails((prev) => ({ ...prev, ...fetched }));
-      }
-    }
-    void loadDetails();
-    return () => {
-      cancelled = true;
-    };
-  }, [bills, details]);
 
   const totalOutstanding = useMemo(
     () => bills.reduce((s, b) => s + b.total, 0),
@@ -228,11 +171,17 @@ export function OpenBillPanel({
     onBillPaid?.(closedTrx);
   }
 
+  /** Cancel and defer need a PIN or a stock check on the server. */
+  function whenOnline(what: string, run: () => void) {
+    if (online) run();
+    else toast.error(`${what} butuh internet. Coba lagi setelah penanda di atas kembali Online.`);
+  }
+
   function handleSplitAdded(updatedTrx: TransactionWithItems) {
     // Force a refetch of the bill detail so the next render shows the new
     // split row in breakdown. If the bill closed via this split, also
     // bubble up the same way as a regular Bayar.
-    setDetails((prev) => ({ ...prev, [updatedTrx.id]: updatedTrx }));
+    patchBill(updatedTrx);
     setTick((t) => t + 1);
     if (updatedTrx.status === "paid") {
       setSplittingBill(null);
@@ -359,23 +308,13 @@ export function OpenBillPanel({
               <BillCard
                 key={b.id}
                 summary={b}
-                detail={details[b.id]}
+                detail={b}
                 nowTick={tick}
-                onPay={() =>
-                  details[b.id] ? setClosingBill(details[b.id]) : null
-                }
-                onSplit={() =>
-                  details[b.id] ? setSplittingBill(details[b.id]) : null
-                }
-                onEdit={() =>
-                  details[b.id] ? onEditBill(details[b.id]) : null
-                }
-                onCancel={() => {
-                  if (details[b.id]) {
-                    setCancellingBill(details[b.id]);
-                  }
-                }}
-                onDefer={() => setDeferringBill(b)}
+                onPay={() => setClosingBill(b)}
+                onSplit={() => setSplittingBill(b)}
+                onEdit={() => onEditBill(b)}
+                onCancel={() => whenOnline("Batal bill", () => setCancellingBill(b))}
+                onDefer={() => whenOnline("Bayar belakangan", () => setDeferringBill(b))}
                 cashierName={cashierName}
                 receiptConfig={receiptConfig}
                 onOpenSettings={onOpenSettings}

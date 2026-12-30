@@ -305,6 +305,8 @@ import {
   formatTransactionNumber,
   startOfWibDayUtc,
   todayWibYmd,
+  offlineNumber,
+  resolveOccurredAt,
 } from "./helpers";
 import { validateCreateTransaction } from "./validation";
 import {
@@ -326,6 +328,7 @@ import {
   type Transaction,
   type TransactionWithItems,
   type VoidTransactionInput,
+  type PosOpContext,
 } from "./types";
 import type { MenuItem } from "@/features/menu";
 import { POS_ORIGIN } from "@/features/cash/drawer-origin";
@@ -488,9 +491,12 @@ export async function createTransaction(
      * applyStockDeductions + leave transactions.stock_deducted_at NULL.
      * closeOpenBill akan deduct nanti saat bill di-pay. */
     deferStock?: boolean;
+    /** Sent through /api/v1/pos/ops — see PosOpContext. */
+    op?: PosOpContext;
   } = {},
 ): Promise<ApiResult<TransactionWithItems>> {
   const session = await requireSession();
+  const replay = opts.op?.occurredAt ?? null;
 
   const parsed = createTransactionSchema.safeParse(input);
   if (!parsed.success) {
@@ -501,9 +507,23 @@ export async function createTransaction(
   }
   const v = parsed.data;
 
-  if (v.cashierId !== session.user.id) {
-    return fail("FORBIDDEN", "cashierId harus sama dengan session user");
+  /* A sale queued offline by cashier A may be sent while B is logged in. The
+   * row keeps A as cashier; every permission check then treats the request as
+   * plain staff, so nobody gains rights by claiming someone else's id. */
+  const onBehalfOf = v.cashierId !== session.user.id;
+  if (onBehalfOf) {
+    const [cashier] = replay
+      ? await db
+          .select({ id: users.id })
+          .from(users)
+          .where(and(eq(users.id, v.cashierId), eq(users.outletId, session.user.outletId)))
+          .limit(1)
+      : [];
+    if (!cashier) {
+      return fail("FORBIDDEN", "cashierId harus sama dengan session user");
+    }
   }
+  const actorRole = onBehalfOf ? "staff" : session.user.role;
 
   // Sesi AD-11 perf: PARALLEL pre-tx queries.
   // Was 4 sequential round-trips (idempotency → shift → menu → customer).
@@ -514,7 +534,7 @@ export async function createTransaction(
   // Plus: menu + categories combined into single LEFT JOIN query.
   const menuItemIds = Array.from(new Set(v.items.map((i) => i.menuItemId)));
 
-  const [idempotentExisting, shift, menuRowsWithCat, customerResult, crewCheck] =
+  const [idempotentExisting, requestedShift, menuRowsWithCat, customerResult, crewCheck] =
     await Promise.all([
       v.clientRefId
         ? fetchTransactionByClientRefId(v.clientRefId)
@@ -548,6 +568,12 @@ export async function createTransaction(
 
   // Idempotent hit — return early
   if (idempotentExisting) {
+    if (opts.op && idempotentExisting.total !== v.total) {
+      return fail(
+        "DUPLICATE_MISMATCH",
+        `Transaksi ini sudah tersimpan sebagai ${idempotentExisting.transactionNumber} dengan total berbeda. Cek dulu di Riwayat.`,
+      );
+    }
     const full = await fetchTransactionById(idempotentExisting.id);
     if (full) return ok(full);
   }
@@ -558,9 +584,30 @@ export async function createTransaction(
   const crew = crewCheck.ok ? crewCheck.crew : null;
 
   // Shift validation
+  /* A shift opened offline is dropped when the outlet turned out to have one
+   * open already (see openShift); its sales belong to that shared shift.
+   * A sale whose shift was closed before it arrived moves to the open shift
+   * only when a person asks for it: it changes that shift's cash count. */
+  const useOpenShift =
+    replay && (!requestedShift || (opts.op?.retry && requestedShift.status !== "open"));
+  const shift =
+    (useOpenShift
+      ? ((
+          await db
+            .select()
+            .from(shifts)
+            .where(and(eq(shifts.outletId, session.user.outletId), eq(shifts.status, "open")))
+            .limit(1)
+        )[0] ?? null)
+      : null) ?? requestedShift;
   if (!shift) return fail("SHIFT_NOT_FOUND", "Shift tidak ditemukan");
   if (shift.status !== "open") {
-    return fail("SHIFT_CLOSED", "Shift sudah ditutup");
+    return fail(
+      "SHIFT_CLOSED",
+      replay
+        ? "Shift-nya sudah ditutup sebelum transaksi ini terkirim. Kirim ulang untuk memasukkannya ke shift yang sedang terbuka."
+        : "Shift sudah ditutup",
+    );
   }
   /* Sesi AE-63 phase10 — shift OUTLET scope (bukan per-user). Workflow
    * Mahakan: 1 shift per outlet, shared antara kasir + owner + manager.
@@ -570,6 +617,12 @@ export async function createTransaction(
   if (shift.outletId !== session.user.outletId) {
     return fail("SHIFT_OUTLET_MISMATCH", "Shift dari outlet lain");
   }
+
+  /* The opening time is the floor of the sale's own shift; a sale moved to a
+   * later shift keeps its own day. */
+  const occurredAt = replay
+    ? resolveOccurredAt(replay, (requestedShift ?? shift).openedAt)
+    : new Date();
 
   // Approver token consumption — if discount applied AND user is staff.
   // NOT parallelized with the batch above because token consume is
@@ -592,7 +645,7 @@ export async function createTransaction(
   const needsPinApprover =
     requiresPinApprover({
       discountAmount: v.discountAmount,
-      role: session.user.role,
+      role: actorRole,
       isCompliment: isComplimentTrx,
     }) &&
     !(await promoWaivesApprovalForCart({
@@ -603,6 +656,7 @@ export async function createTransaction(
       discountAmount: v.discountAmount,
       orderType: v.orderType,
       paymentMethod: v.paymentMethod,
+      at: occurredAt,
     }));
 
   let discountApproverId: string | null = null;
@@ -615,10 +669,10 @@ export async function createTransaction(
   // Authorize discount apply for non-staff (Owner/Manager use their own session)
   if (
     v.discountAmount > 0 &&
-    session.user.role !== "staff" &&
+    actorRole !== "staff" &&
     !isComplimentTrx
   ) {
-    if (!hasPermission(session.user.role, "pos.discount.apply")) {
+    if (!hasPermission(actorRole, "pos.discount.apply")) {
       return fail("FORBIDDEN", "Tidak punya hak apply discount");
     }
   }
@@ -634,7 +688,7 @@ export async function createTransaction(
    * mengetik PIN-nya sendiri tidak menambah kontrol (pola sama dengan
    * direct-approve di Pusat Persetujuan).
    */
-  if (isComplimentTrx && session.user.role !== "owner") {
+  if (isComplimentTrx && actorRole !== "owner") {
     const pinOk = await verifyComplimentPinForOutlet(
       session.user.outletId,
       v.complimentPin,
@@ -666,7 +720,7 @@ export async function createTransaction(
   const menuById = new Map(menuRows.map((m) => [m.id, m]));
 
   // Validate / recompute money server-side
-  const validation = validateCreateTransaction(v, menuRows);
+  const validation = validateCreateTransaction(v, menuRows, { allowSoldOut: replay !== null });
   if (!validation.ok) {
     return fail(validation.code, validation.message);
   }
@@ -787,9 +841,9 @@ export async function createTransaction(
   }
 
   // Atomic insert: advisory lock + sequence + insert in single transaction
-  const ymd = todayWibYmd();
-  const dayStart = startOfWibDayUtc();
-  const dayEnd = endOfWibDayUtc();
+  const ymd = todayWibYmd(occurredAt);
+  const dayStart = startOfWibDayUtc(occurredAt);
+  const dayEnd = endOfWibDayUtc(occurredAt);
 
   try {
     const result = await db.transaction(async (tx) => {
@@ -832,17 +886,38 @@ export async function createTransaction(
 
       const transactionNumber = formatTransactionNumber(ymd, count + 1);
 
+      /* One pager = one open bill per shift. An offline bill already handed
+       * out its pager, so it is saved without the number instead of failing. */
+      let pagerNumber = v.pagerNumber;
+      if (opts.deferStock && pagerNumber !== null) {
+        const [holder] = await tx
+          .select({ transactionNumber: transactions.transactionNumber })
+          .from(transactions)
+          .where(
+            and(
+              eq(transactions.shiftId, shift.id),
+              eq(transactions.pagerNumber, pagerNumber),
+              eq(transactions.status, "open"),
+            ),
+          )
+          .limit(1);
+        if (holder && !replay) throw new Error(`PAGER_IN_USE:${pagerNumber}`);
+        if (holder) pagerNumber = null;
+      }
+
       // Insert transaction first to get its id (needed by movement.referenceId).
       // We'll patch cogs after computing flow.
       const [insertedTrx] = await tx
         .insert(transactions)
         .values({
+          ...(opts.op && v.clientRefId ? { id: v.clientRefId } : {}),
+          ...(replay ? { createdAt: occurredAt } : {}),
           outletId: session.user.outletId,
-          shiftId: v.shiftId,
-          cashierId: session.user.id,
+          shiftId: shift.id,
+          cashierId: v.cashierId,
           clientRefId: v.clientRefId ?? null,
           transactionNumber,
-          pagerNumber: v.pagerNumber,
+          pagerNumber,
           orderType: v.orderType,
           customerName: customerNameSnapshot,
           note: normalizeBillNote(v.note),
@@ -858,10 +933,19 @@ export async function createTransaction(
           /* Sesi AE-155 — split method: per-split cash di split_payments
            * table. Trx-level cashReceived + cashChange null per
            * ck_transactions_cash_split_consistency constraint. */
-          cashReceived:
-            v.paymentMethod === "cash" ? v.cashReceived : null,
-          cashChange: v.paymentMethod === "cash" ? v.cashChange : null,
-          status: "paid",
+          cashReceived: opts.deferStock
+            ? 0
+            : v.paymentMethod === "cash"
+              ? v.cashReceived
+              : null,
+          cashChange: opts.deferStock
+            ? 0
+            : v.paymentMethod === "cash"
+              ? v.cashChange
+              : null,
+          /* Born "open" in one insert: flipping paid → open afterwards let a
+           * retry of the save reopen a bill that had been paid meanwhile. */
+          status: opts.deferStock ? "open" : "paid",
           discountApprover: discountApproverId,
           promoId: v.promoId ?? null,
           openedCrewId: crew?.id ?? null,
@@ -943,6 +1027,7 @@ export async function createTransaction(
           v.items.map((it) => {
             const menu = menuById.get(it.menuItemId)!;
             return {
+              ...(it.id ? { id: it.id } : {}),
               transactionId: insertedTrx.id,
               menuItemId: it.menuItemId,
               itemName: menu.name,
@@ -1050,10 +1135,11 @@ export async function createTransaction(
       if (splits.length > 0) {
         await tx.insert(splitPayments).values(
           splits.map((s) => ({
+            ...(replay ? { createdAt: occurredAt } : {}),
             transactionId: insertedTrx.id,
             outletId: session.user.outletId,
-            shiftId: v.shiftId,
-            cashierId: session.user.id,
+            shiftId: shift.id,
+            cashierId: v.cashierId,
             amount: s.amount,
             paymentMethod: s.paymentMethod,
             cashReceived: s.paymentMethod === "cash" ? s.cashReceived : null,
@@ -1075,6 +1161,37 @@ export async function createTransaction(
         memberAfterRedeem,
       };
     });
+
+    if (replay) {
+      const row = result.trx;
+      const wait = Math.round((Date.now() - occurredAt.getTime()) / 60_000);
+      runAfterResponse(
+        () =>
+          logAudit({
+            eventType: "transaction.offline_sync",
+            userId: session.user.id,
+            entityType: "transaction",
+            entityId: row.id,
+            payload: {
+              summary: `${row.status === "open" ? "Bill" : "Transaksi"} offline ${offlineNumber(row.id)} terkirim sebagai ${row.transactionNumber} (Rp${row.total.toLocaleString("id-ID")}), ${wait} menit setelah dibuat di tablet${crewSuffix(crew)}`,
+              context: {
+                transactionNumber: row.transactionNumber,
+                offlineNumber: offlineNumber(row.id),
+                occurredAt: replay.toISOString(),
+                recordedAt: occurredAt.toISOString(),
+                cashierId: v.cashierId,
+                pagerDropped: v.pagerNumber !== null && row.pagerNumber === null,
+              },
+            },
+            metadata: {
+              outletId: session.user.outletId,
+              actorRole: session.user.role,
+              ...crewMeta(crew),
+            },
+          }),
+        "audit-offline-sync",
+      );
+    }
 
     // Best-effort sold-out re-eval after main tx commits.
     if (result.deductedIngredientIds.length > 0) {
@@ -1204,6 +1321,12 @@ export async function createTransaction(
         const full = await fetchTransactionById(existing.id);
         if (full) return ok(full);
       }
+    }
+    if (e instanceof Error && e.message.startsWith("PAGER_IN_USE:")) {
+      return fail(
+        "PAGER_IN_USE",
+        `Pager ${e.message.slice("PAGER_IN_USE:".length)} masih dipakai bill lain. Pilih nomor pager lain.`,
+      );
     }
     // Concurrent redemption race — bumpCustomerRedeemInTx threw because the
     // tx-internal balance went negative. Surface a clean kasir-actionable
@@ -2349,8 +2472,10 @@ export async function markServed(
  */
 export async function editOpenBill(
   input: EditOpenBillInput,
+  opts: { op?: PosOpContext } = {},
 ): Promise<ApiResult<TransactionWithItems>> {
   const session = await requireSession();
+  const replay = opts.op?.occurredAt ?? null;
 
   const parsed = editOpenBillSchema.safeParse(input);
   if (!parsed.success) {
@@ -2375,9 +2500,20 @@ export async function editOpenBill(
     fetchTransactionById(v.transactionId),
     resolveCrew(session.user.outletId, v.crewId),
   ]);
-  if (!editCrewCheck.ok) return fail(editCrewCheck.code, editCrewCheck.message);
-  const editCrew = editCrewCheck.crew;
+  if (!editCrewCheck.ok && !replay) return fail(editCrewCheck.code, editCrewCheck.message);
+  const editCrew = editCrewCheck.ok ? editCrewCheck.crew : null;
   if (!current) return fail("NOT_FOUND", "Transaksi tidak ditemukan");
+  /* Retry of an edit whose answer got lost: line ids come from the tablet, so
+   * finding them on the bill means this exact edit is already in. */
+  const sentIds = v.items.map((i) => i.id);
+  if (
+    opts.op &&
+    current.outletId === session.user.outletId &&
+    current.items.length === sentIds.length &&
+    current.items.every((i) => sentIds.includes(i.id))
+  ) {
+    return ok(current);
+  }
   if (current.status !== "open") {
     return fail(
       "BUSINESS_RULE_VIOLATION",
@@ -2435,6 +2571,7 @@ export async function editOpenBill(
       orderType: current.orderType,
       // Open bill has no payment method yet.
       paymentMethod: null,
+      at: replay ? resolveOccurredAt(replay, current.createdAt) : undefined,
     }));
   if (editNeedsPinApprover) {
     if (!v.discountApproverToken) {
@@ -2480,7 +2617,9 @@ export async function editOpenBill(
     cashReceived: v.total,
     cashChange: 0,
   };
-  const validation = validateCreateTransaction(synthetic, menuRows);
+  const validation = validateCreateTransaction(synthetic, menuRows, {
+    allowSoldOut: replay !== null,
+  });
   if (!validation.ok) {
     return fail(validation.code, validation.message);
   }
@@ -2614,6 +2753,7 @@ export async function editOpenBill(
           v.items.map((it) => {
             const menu = menuById.get(it.menuItemId)!;
             return {
+              ...(it.id ? { id: it.id } : {}),
               transactionId: v.transactionId,
               menuItemId: it.menuItemId,
               itemName: menu.name,
@@ -2901,6 +3041,7 @@ export async function logTransactionReprint(
  */
 export async function saveAsOpenBill(
   input: SaveOpenBillInput,
+  opts: { op?: PosOpContext } = {},
 ): Promise<ApiResult<TransactionWithItems>> {
   const session = await requireSession();
 
@@ -2947,6 +3088,7 @@ export async function saveAsOpenBill(
     complimentPin: input.complimentPin,
     promoId: input.promoId ?? null,
     crewId: input.crewId,
+    fromOfflineQueue: opts.op?.occurredAt ? true : undefined,
   };
   // Skip earn here — bill not yet paid. closeOpenBill fires earn when the
   // bill actually transitions to status="paid".
@@ -2958,24 +3100,10 @@ export async function saveAsOpenBill(
   const created = await createTransaction(placeholder, {
     skipEarn: true,
     deferStock: true,
+    op: opts.op,
   });
+  // deferStock inserts the row as "open" with cash 0/0 (see createTransaction).
   if (!isOk(created)) return created;
-
-  // Step 2: flip to open status + reset payment fields. cashReceived stays
-  // 0 (NOT NULL) to satisfy ck_transactions_cash_fields when payment_method
-  // remains 'cash' as placeholder.
-  // Sesi AE-34 — perf: skip .returning() (don't need updated row, we have
-  // created.data + 2 changed fields). Saves 1 RTT serializing response.
-  const now = new Date();
-  await db
-    .update(transactions)
-    .set({
-      status: "open",
-      cashReceived: 0,
-      cashChange: 0,
-      updatedAt: now,
-    })
-    .where(eq(transactions.id, created.data.id));
 
   // Sesi AE-34 — fire-and-forget audit log (existing pattern di createTransaction).
   // Audit advisory, tolerant brief delay; tidak perlu blocking response.
@@ -3005,17 +3133,7 @@ export async function saveAsOpenBill(
     });
   }, "audit-open-bill");
 
-  // Sesi AE-34 — skip fetchTransactionById (yang trigger 3 round-trips:
-  // select trx + items + mods + customer). created.data sudah lengkap
-  // dari createTransaction(), cuma 3 field yang berubah di update. Merge
-  // langsung — saves 3 RTT ≈ 300-500ms.
-  return ok({
-    ...created.data,
-    status: "open",
-    cashReceived: 0,
-    cashChange: 0,
-    updatedAt: now,
-  });
+  return created;
 }
 
 /**
@@ -3025,16 +3143,32 @@ export async function saveAsOpenBill(
  */
 export async function closeOpenBill(
   input: CloseOpenBillInput,
+  opts: { op?: PosOpContext } = {},
 ): Promise<ApiResult<TransactionWithItems>> {
   const session = await requireSession();
+  const replay = opts.op?.occurredAt ?? null;
 
   const [current, closeCrewCheck] = await Promise.all([
     fetchTransactionById(input.transactionId),
     resolveCrew(session.user.outletId, input.crewId),
   ]);
-  if (!closeCrewCheck.ok) return fail(closeCrewCheck.code, closeCrewCheck.message);
-  const closeCrew = closeCrewCheck.crew;
+  if (!closeCrewCheck.ok && !replay) return fail(closeCrewCheck.code, closeCrewCheck.message);
+  const closeCrew = closeCrewCheck.ok ? closeCrewCheck.crew : null;
   if (!current) return fail("NOT_FOUND", "Transaksi tidak ditemukan");
+  /* Retry of a payment whose answer got lost: same bill, same method, same
+   * cash = the payment we already have, not a second one. */
+  if (opts.op && current.status === "paid" && current.outletId === session.user.outletId) {
+    const last =
+      current.paymentMethod === "split"
+        ? (await fetchSplitBreakdown(current.id, current.total)).splits.at(-1)
+        : current;
+    if (
+      last?.paymentMethod === input.paymentMethod &&
+      last.cashReceived === input.cashReceived
+    ) {
+      return ok(current);
+    }
+  }
   if (current.status !== "open") {
     return fail(
       "BUSINESS_RULE_VIOLATION",
@@ -3216,13 +3350,11 @@ export async function closeOpenBill(
           : locked.stockDeductedAt;
 
       if (freshHasPriorSplits) {
-        // Get shift for split row.
+        // Get shift for split row. One shared shift per outlet (AE-63).
         const activeShift = await tx
-          .select({ id: sql<string>`id` })
-          .from(sql`shifts`)
-          .where(
-            sql`user_id = ${session.user.id} AND status = 'open' AND outlet_id = ${session.user.outletId}`,
-          )
+          .select({ id: shifts.id })
+          .from(shifts)
+          .where(and(eq(shifts.outletId, session.user.outletId), eq(shifts.status, "open")))
           .limit(1);
         if (activeShift.length === 0) {
           throw new Error("NO_ACTIVE_SHIFT");
@@ -3834,8 +3966,10 @@ export async function getSplitBreakdown(
  */
 export async function addSplitPayment(
   input: AddSplitPaymentInput,
+  opts: { op?: PosOpContext & { splitId: string } } = {},
 ): Promise<ApiResult<TransactionWithItems>> {
   const session = await requireSession();
+  const replay = opts.op?.occurredAt ?? null;
 
   if (!hasPermission(session.user.role, "pos.transaction.create")) {
     return fail("FORBIDDEN", "Tidak punya hak proses pembayaran");
@@ -3854,9 +3988,14 @@ export async function addSplitPayment(
     fetchTransactionById(v.transactionId),
     resolveCrew(session.user.outletId, v.crewId),
   ]);
-  if (!splitCrewCheck.ok) return fail(splitCrewCheck.code, splitCrewCheck.message);
-  const splitCrew = splitCrewCheck.crew;
+  if (!splitCrewCheck.ok && !replay) return fail(splitCrewCheck.code, splitCrewCheck.message);
+  const splitCrew = splitCrewCheck.ok ? splitCrewCheck.crew : null;
   if (!current) return fail("NOT_FOUND", "Transaksi tidak ditemukan");
+  // Retry of a split whose answer got lost: the tablet picked the row id.
+  if (opts.op && current.outletId === session.user.outletId) {
+    const { splits } = await fetchSplitBreakdown(current.id, current.total);
+    if (splits.some((s) => s.id === opts.op!.splitId)) return ok(current);
+  }
   if (current.status !== "open") {
     return fail(
       "TRX_NOT_OPEN",
@@ -3870,14 +4009,12 @@ export async function addSplitPayment(
     );
   }
 
-  // Active shift for this user — needed for split_payments.shift_id and
-  // to ensure the split is attributable in the cash recap.
+  // Active shift — needed for split_payments.shift_id and to ensure the split
+  // is attributable in the cash recap. One shared shift per outlet (AE-63).
   const activeShift = await db
-    .select({ id: sql<string>`id` })
-    .from(sql`shifts`)
-    .where(
-      sql`user_id = ${session.user.id} AND status = 'open' AND outlet_id = ${session.user.outletId}`,
-    )
+    .select({ id: shifts.id })
+    .from(shifts)
+    .where(and(eq(shifts.outletId, session.user.outletId), eq(shifts.status, "open")))
     .limit(1);
   if (activeShift.length === 0) {
     return fail("NO_ACTIVE_SHIFT", "Buka shift dulu sebelum proses pembayaran");
@@ -4017,6 +4154,8 @@ export async function addSplitPayment(
       const [splitRow] = await tx
         .insert(splitPayments)
         .values({
+          ...(opts.op ? { id: opts.op.splitId } : {}),
+          ...(replay ? { createdAt: resolveOccurredAt(replay, current.createdAt) } : {}),
           transactionId: v.transactionId,
           outletId: session.user.outletId,
           shiftId,
@@ -4041,6 +4180,11 @@ export async function addSplitPayment(
       }
 
       newTotalPaid = freshPaid + v.amount;
+      // Other tablets notice the new split by the bill's updatedAt.
+      await tx
+        .update(transactions)
+        .set({ updatedAt: new Date() })
+        .where(eq(transactions.id, v.transactionId));
       if (newTotalPaid >= lockedTrx.total) {
         // Final split — close the bill.
         await tx

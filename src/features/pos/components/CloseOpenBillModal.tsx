@@ -3,14 +3,13 @@
 import { useEffect, useState } from "react";
 import { Banknote, CheckCircle2, CreditCard, Loader2, QrCode, Wallet } from "lucide-react";
 import { Badge, Button, Modal, toast } from "@/components/ui";
-import {
-  closeOpenBill,
-  getSplitBreakdown,
-  isOk,
-  type PaymentMethod,
-  type SplitPaymentBreakdown,
-  type TransactionWithItems,
+import type {
+  PaymentMethod,
+  SplitPaymentBreakdown,
+  TransactionWithItems,
 } from "@/features/transactions";
+import { loadBreakdown, localSplit } from "@/features/pos/offline/local";
+import { submitOp } from "@/features/pos/offline/submit";
 import { formatRupiah } from "@/lib/format";
 import {
   printTickets,
@@ -89,9 +88,8 @@ export function CloseOpenBillModal({
     if (!open || !bill) return;
     let cancelled = false;
     void (async () => {
-      const res = await getSplitBreakdown(bill.id);
-      if (cancelled) return;
-      if (isOk(res)) setBreakdown(res.data);
+      const res = await loadBreakdown(bill);
+      if (!cancelled) setBreakdown(res);
     })();
     return () => {
       cancelled = true;
@@ -159,19 +157,56 @@ export function CloseOpenBillModal({
       setSubmitting(false);
       return;
     }
-    const res = await closeOpenBill({
-      transactionId: bill.id,
-      paymentMethod,
-      cashReceived: paymentMethod === "cash" ? cashReceived : null,
-      crewId: crew?.id,
-    });
-    if (!isOk(res)) {
-      setError(res.error.message);
+    const isSplit = hasPriorSplits;
+    const cash = paymentMethod === "cash";
+    const res = await submitOp(
+      {
+        type: "close_bill",
+        id: crypto.randomUUID(),
+        payload: {
+          transactionId: bill.id,
+          paymentMethod,
+          cashReceived: cash ? cashReceived : null,
+          crewId: crew?.id,
+        },
+      },
+      {
+        ...bill,
+        status: "paid",
+        // Same as the server: a bill with earlier splits closes as "split".
+        paymentMethod: isSplit ? "split" : paymentMethod,
+        cashReceived: isSplit || !cash ? null : cashReceived,
+        cashChange: isSplit || !cash ? null : cashChange,
+        paidCrewId: crew?.id ?? null,
+        splits: isSplit
+          ? [
+              ...breakdown!.splits,
+              localSplit(
+                crypto.randomUUID(),
+                bill,
+                {
+                  amount: effectivePayable,
+                  paymentMethod,
+                  cashReceived: cash ? cashReceived : null,
+                  cashChange: cash ? cashChange : null,
+                  splitKind: "nominal",
+                  crewId: crew?.id,
+                },
+                new Date(),
+              ),
+            ]
+          : undefined,
+      },
+    );
+    if (res.status === "refused") {
+      setError(res.message);
       setSubmitting(false);
       return;
     }
     toast.success(
-      `Open bill ${res.data.transactionNumber} di-close (${formatRupiah(res.data.total)})`,
+      res.status === "queued"
+        ? `Bill ${res.data.transactionNumber} lunas, tersimpan di tablet. Dikirim otomatis saat internet kembali.`
+        : `Open bill ${res.data.transactionNumber} di-close (${formatRupiah(res.data.total)})`,
     );
     if (receiptConfig) {
       void printTickets(res.data, crew?.name ?? cashierName, ["customer"], receiptConfig).then(

@@ -10,6 +10,7 @@ const itemModifierSchema = z.object({
 });
 
 const itemSchema = z.object({
+  id: z.uuid().optional(),
   menuItemId: z.uuid(),
   variant: z.enum(["hot", "iced"]).nullable(),
   quantity: z.number().int().min(1).max(99),
@@ -273,6 +274,21 @@ export const addSplitPaymentSchema = z
       path: ["items"],
     },
   );
+
+export const closeOpenBillSchema = z.object({
+  crewId: z.uuid().nullish(),
+  transactionId: z.uuid(),
+  paymentMethod: z.enum([
+    "cash",
+    "qris",
+    "card_bca",
+    "card_bni",
+    "card_mandiri",
+    "card_bri",
+    "card_other",
+  ]),
+  cashReceived: moneySchema.nullable(),
+});
 
 export const editOpenBillSchema = z.object({
   /** Sesi AE-235 — crew (employees.id) serving this action. */
