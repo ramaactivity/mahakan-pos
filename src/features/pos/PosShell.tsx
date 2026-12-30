@@ -426,7 +426,7 @@ export function PosShell() {
     const at = Date.now();
     const res = await loadOrSnapshot<Shift | null>("shift", getActiveShift);
     if (res) {
-      setServerShift({ data: res.data, at });
+      setServerShift({ data: res.data, at: res.savedAt ?? at });
       // Kept after closing too: the one-shift-a-day rule also holds offline.
       if (res.data) void saveSnapshot("lastShift", res.data);
     }
@@ -456,6 +456,8 @@ export function PosShell() {
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [menuLoading, setMenuLoading] = useState(true);
+  /** Bumped to load the menu again after a failed try. */
+  const [menuTry, setMenuTry] = useState(0);
   const [activeCategory, setActiveCategory] = useState<string | "all">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [layoutMode, setLayoutMode] = useMenuLayout();
@@ -525,7 +527,6 @@ export function PosShell() {
   // within one commit window both observe paymentSubmitting=false and fire
   // duplicate transactions. Ref updates synchronously and gates re-entry.
   const paymentInFlightRef = useRef(false);
-  const opIdsRef = useRef(new Map<string, string>());
   const [paymentError, setPaymentError] = useState<string | null>(null);
 
   // ==================== Effects ====================
@@ -777,6 +778,7 @@ export function PosShell() {
 
   useEffect(() => {
     let cancelled = false;
+    let again: ReturnType<typeof setTimeout> | undefined;
     async function load() {
       const [menuRes, catRes, modRes] = await Promise.all([
         loadOrSnapshot("menu", () => listMenuItemsAction({ activeOnly: true })),
@@ -805,12 +807,17 @@ export function PosShell() {
         setModifiersByCategory(map);
       }
       setMenuLoading(false);
+      // Slow line and nothing on the tablet yet: keep trying, never sell from half a menu.
+      if (!menuRes || !catRes || !modRes) {
+        again = setTimeout(() => setMenuTry((n) => n + 1), 5_000);
+      }
     }
     void load();
     return () => {
       cancelled = true;
+      clearTimeout(again);
     };
-  }, [online]);
+  }, [online, menuTry]);
 
   // ==================== Derived ====================
 
@@ -886,14 +893,6 @@ export function PosShell() {
       return;
     }
     setCloseShiftOpen(true);
-  }
-
-  /** Same id on every retry of the same draft, so it is recorded once. */
-  function opIdFor(draftId: string, type: string): string {
-    const key = `${draftId}:${type}`;
-    const id = opIdsRef.current.get(key) ?? crypto.randomUUID();
-    opIdsRef.current.set(key, id);
-    return id;
   }
 
   function openDraft(draftId: string) {
@@ -1160,6 +1159,12 @@ export function PosShell() {
 
   async function commitSaveAsOpenBill(opts?: { proceedToPay?: boolean }) {
     if (paymentInFlightRef.current) return;
+    /* Read from the store: the name and pager typed a moment ago in the
+     * metadata modal are not in this render's `activeDraft` yet, which made
+     * the first save fail with "nama wajib diisi". */
+    const activeDraft = activeDraftId
+      ? useCartStore.getState().drafts[activeDraftId]
+      : undefined;
     if (!activeDraft || !session) return;
     if (!shift) {
       toast.error(NO_SHIFT_HINT);
@@ -1190,7 +1195,7 @@ export function PosShell() {
 
     try {
       const lines = withLineIds(activeDraft.items);
-      const newBillId = opIdFor(activeDraft.id, "open_bill");
+      const newBillId = activeDraft.recordId;
       const payload: SaveOpenBillInput = {
         clientRefId: newBillId,
         shiftId: shift.id,
@@ -1219,10 +1224,19 @@ export function PosShell() {
         const base =
           openBills.find((b) => b.id === billId) ??
           localTransaction({ id: billId, outletId: session.user.outletId, lines, payload });
+        /* The approval was used up when the bill was first saved: the server
+         * will ask for a new one, which cannot be given offline. */
+        const approvedDiscount =
+          discountAmount > 0 &&
+          !payload.discountApproverToken &&
+          !payload.complimentPin &&
+          ((session.user.role === "staff" && activeDraft.discountApproverId !== null) ||
+            (session.user.role !== "owner" &&
+              (activeDraft.discountReason ?? "").startsWith("Compliment:")));
         const res = await submitOp(
           {
             type: "edit_bill",
-            id: opIdFor(activeDraft.id, "edit_bill"),
+            id: crypto.randomUUID(),
             payload: {
               transactionId: billId,
               customerName: payload.customerName,
@@ -1240,6 +1254,7 @@ export function PosShell() {
               complimentPin: payload.complimentPin,
               promoId: payload.promoId,
               editReason: editReason ?? "",
+              baseIds: activeDraft.baseIds,
             },
           },
           {
@@ -1254,7 +1269,12 @@ export function PosShell() {
             discountReason: payload.discountReason,
             total,
             promoId: payload.promoId ?? null,
+            // The server drops earlier partial payments when a bill changes.
+            splits: [],
           },
+          approvedDiscount
+            ? "Diskon bill ini perlu persetujuan, jadi mengubahnya butuh internet. Hapus diskonnya, atau tunggu internet kembali."
+            : null,
         );
         if (res.status === "refused") {
           setPaymentError(res.message);
@@ -1332,7 +1352,7 @@ export function PosShell() {
     pay: Pick<CreateTransactionInput, "paymentMethod" | "cashReceived" | "cashChange" | "splits">,
   ) {
     const lines = withLineIds(draft.items);
-    const id = opIdFor(draft.id, "sale");
+    const id = draft.recordId;
     const payload: CreateTransactionInput = {
       clientRefId: id,
       shiftId: activeShift.id,
@@ -2086,8 +2106,10 @@ export function PosShell() {
           )
         }
         onClose={() => setOpenShiftOpen(false)}
-        onOpened={async () => {
+        onOpened={async (opened) => {
           setOpenShiftOpen(false);
+          // Usable at once; an item tapped before the reload must not say "buka shift dulu".
+          if (opened) setServerShift((s) => (s.data ? s : { data: opened, at: s.at }));
           await reloadShift();
         }}
       />
@@ -2279,7 +2301,9 @@ function CashierMiddle({
           </div>
         ) : filteredItems.length === 0 ? (
           <p className="py-8 text-center text-neutral-500">
-            Tidak ada item yang cocok.
+            {Object.keys(menuItemsById).length === 0
+              ? "Menu belum termuat. Internet lambat atau terputus, dicoba lagi otomatis."
+              : "Tidak ada item yang cocok."}
           </p>
         ) : (
           <div className={gridClass}>

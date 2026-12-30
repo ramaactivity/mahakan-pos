@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { toast } from "@/components/ui";
-import { useSession } from "@/features/auth/SessionProvider";
+import { forgetSession } from "@/features/auth/last-session";
 import { useOnlineStatus } from "@/lib/useOnlineStatus";
 import { startHeartbeat } from "./connection";
 import { useQueuedOps } from "./queue";
@@ -15,12 +15,11 @@ const RETRY_MS = 30_000;
  * as the server is reachable. `onSynced` runs after every pass.
  */
 export function usePendingSync(onSynced: () => void): void {
-  const { refresh } = useSession();
   const online = useOnlineStatus();
   const hasWaiting = useQueuedOps().some((r) => r.state === "queued");
-  const latest = useRef({ onSynced, refresh });
+  const latest = useRef(onSynced);
   useEffect(() => {
-    latest.current = { onSynced, refresh };
+    latest.current = onSynced;
   });
   const running = useRef(false);
 
@@ -52,9 +51,15 @@ export function usePendingSync(onSynced: () => void): void {
         if (refused > 0) {
           toast.error(`${refused} transaksi offline perlu dicek. Ketuk penanda di atas layar.`);
         }
-        // Login expired during the outage: the queue waits for the next login.
-        if (needsLogin) void latest.current.refresh();
-        latest.current.onSynced();
+        /* Login expired during the outage: the queue and the cart wait on the
+         * tablet for the next login. A full page load, because next-auth's own
+         * refresh ignores the answer "logged out". */
+        if (needsLogin) {
+          forgetSession();
+          window.location.assign("/pin?next=/pos");
+          return;
+        }
+        latest.current();
       } finally {
         running.current = false;
       }

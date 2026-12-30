@@ -104,7 +104,8 @@ function StatusModal({ onClose }: { onClose: () => void }) {
       <div className="space-y-6">
         {!online ? (
           <p className="rounded-2xl bg-neutral-100 px-4 py-3 text-sm text-neutral-700">
-            Menunggu internet: tutup shift, void dan refund, batal bill, compliment, tukar poin.
+            Baru bisa lagi saat internet kembali: tutup shift, void dan refund, batal bill,
+            compliment, tukar poin.
           </p>
         ) : null}
         <OfflineList />

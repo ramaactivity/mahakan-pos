@@ -341,6 +341,8 @@ export interface CloseOpenBillInput {
   transactionId: string;
   paymentMethod: Exclude<PaymentMethod, "split">;
   cashReceived: number | null;
+  /** What the till showed as due; refused when the bill changed meanwhile. */
+  expectedDue?: number;
 }
 
 /**
@@ -370,6 +372,9 @@ export interface EditOpenBillInput {
   promoId?: string | null;
   /** Sesi AE-237 — wajib; server menolak edit tanpa alasan. */
   editReason: string;
+  /** Line and split ids the bill had when the edit started, to notice that
+   * another device changed it in between. */
+  baseIds?: string[];
 }
 
 /** Sesi AE-62k — cancel open bill (customer batal / no-show). */

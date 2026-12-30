@@ -157,6 +157,31 @@ export function draftsToKeep(
   );
 }
 
+/** Storage full or blocked must never stop a sale: the cart then lives in memory only. */
+const safeStorage = {
+  getItem: (key: string) => {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  setItem: (key: string, value: string) => {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      // see above
+    }
+  },
+  removeItem: (key: string) => {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      // see above
+    }
+  },
+};
+
 export const useCartStore = create<CartStore>()(persist((set, get) => ({
   drafts: {},
 
@@ -182,6 +207,7 @@ export const useCartStore = create<CartStore>()(persist((set, get) => ({
       promoId: null,
       editingBillId: null,
       loyaltyPointsRedeemed: null,
+      recordId: crypto.randomUUID(),
       createdAt: now,
     };
     set((state) => ({ drafts: { ...state.drafts, [id]: draft } }));
@@ -239,6 +265,8 @@ export const useCartStore = create<CartStore>()(persist((set, get) => ({
       promoId: trx.promoId ?? null,
       editingBillId: trx.id,
       loyaltyPointsRedeemed: null, // redemption is paid-flow only — edit-bill resets it
+      recordId: crypto.randomUUID(),
+      baseIds: [...trx.items, ...(trx.splits ?? [])].map((r) => r.id),
       createdAt: now,
     };
     set((state) => ({ drafts: { ...state.drafts, [id]: draft } }));
@@ -502,7 +530,7 @@ export const useCartStore = create<CartStore>()(persist((set, get) => ({
   },
 }), {
   name: CART_STORAGE_KEY,
-  storage: createJSONStorage(() => localStorage),
+  storage: createJSONStorage(() => safeStorage),
   partialize: (s) => ({ drafts: draftsToKeep(s.drafts) }),
 }));
 

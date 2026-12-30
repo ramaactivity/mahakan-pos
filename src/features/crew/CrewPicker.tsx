@@ -64,7 +64,7 @@ export function CrewPickerProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     if (!isOnline()) {
-      setCrew((prev) => prev ?? readCachedCrew());
+      setCrew((prev) => prev ?? readCachedCrew() ?? []);
       return;
     }
     try {
@@ -78,7 +78,7 @@ export function CrewPickerProvider({ children }: { children: ReactNode }) {
       }
     } catch {
       // offline or server error: fall back to the device copy
-      setCrew((prev) => prev ?? readCachedCrew());
+      setCrew((prev) => prev ?? readCachedCrew() ?? []);
     }
   }, []);
 
@@ -99,7 +99,7 @@ export function CrewPickerProvider({ children }: { children: ReactNode }) {
         }
       })
       .catch(() => {
-        if (alive) setCrew(readCachedCrew());
+        if (alive) setCrew(readCachedCrew() ?? []);
       });
     return () => {
       alive = false;
@@ -154,7 +154,7 @@ export function CrewPickerProvider({ children }: { children: ReactNode }) {
               <p className="py-6 text-center text-sm text-neutral-500">Memuat daftar crew…</p>
             ) : crew.length === 0 ? (
               <div className="py-6 text-center text-sm text-neutral-600">
-                Daftar crew kosong.{" "}
+                Daftar crew belum ada di tablet ini.{" "}
                 <button type="button" className="font-medium text-mahakan-green-700 underline" onClick={() => void refresh()}>
                   Muat ulang
                 </button>

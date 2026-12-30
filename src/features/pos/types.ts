@@ -81,6 +81,11 @@ export interface Draft {
    * any existing redemption, and applying redemption clears any existing
    * discount/compliment. */
   loyaltyPointsRedeemed: number | null;
+  /** Id this cart is recorded under, whether paid or saved as a bill. Kept
+   * with the cart, so paying again after a reload cannot record it twice. */
+  recordId: string;
+  /** Edit only: line and split ids the bill had when it was opened here. */
+  baseIds?: string[];
   createdAt: string;
 }
 

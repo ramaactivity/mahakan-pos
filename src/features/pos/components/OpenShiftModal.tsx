@@ -46,7 +46,7 @@ interface OpenShiftModalProps {
   outletName?: string;
   onItemUpdated: (next: MenuItem) => void;
   onClose: () => void;
-  onOpened: () => void;
+  onOpened: (shift: Shift | null) => void;
 }
 
 type Step = "cash" | "stock";
@@ -89,6 +89,7 @@ export function OpenShiftModal({
   const pickCrew = useCrewPicker();
   /** Same id on every retry, so the shift is opened once. */
   const opId = useRef<string | null>(null);
+  const opened = useRef<Shift | null>(null);
   const [step, setStep] = useState<Step>("cash");
   // Raw digit string (no separator) — formatted for display via formatRupiah.
   const [openingCash, setOpeningCash] = useState("200000");
@@ -181,6 +182,7 @@ export function OpenShiftModal({
       return;
     }
     opId.current = null;
+    opened.current = res.data;
     toast.success(
       `Shift dibuka — kas awal ${formatRupiah(parsed)}${res.status === "queued" ? ". Tersimpan di tablet, dikirim saat internet kembali." : ""}`,
     );
@@ -189,7 +191,7 @@ export function OpenShiftModal({
   }
 
   function handleSkipOrFinish() {
-    onOpened();
+    onOpened(opened.current);
   }
 
   // Numpad press helpers — kept here so they can rely on closure state w/o re-render.

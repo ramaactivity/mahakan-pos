@@ -167,6 +167,7 @@ export function CloseOpenBillModal({
           transactionId: bill.id,
           paymentMethod,
           cashReceived: cash ? cashReceived : null,
+          expectedDue: effectivePayable,
           crewId: crew?.id,
         },
       },

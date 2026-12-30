@@ -1275,6 +1275,8 @@ export default function manifest(): MetadataRoute.Manifest {
 
 ### 7.4 Offline Queue (Dexie/IndexedDB)
 
+> Rancangan awal. Yang berjalan sekarang: `docs/02-FSD.md` §3.14, kode di `src/features/pos/offline` dan `src/lib/offline`.
+
 **File: `src/features/pos/offline-queue.ts`**
 
 ```typescript

@@ -33,12 +33,13 @@ export async function clearSnapshots(): Promise<void> {
 
 /**
  * Server first, tablet copy when the server cannot be reached. Returns null
- * when neither has it (or the server refused the request).
+ * when neither has it (or the server refused the request). `savedAt` is set
+ * for a tablet copy.
  */
 export async function loadOrSnapshot<T>(
   key: string,
   load: () => Promise<Result<T>>,
-): Promise<{ data: T } | null> {
+): Promise<{ data: T; savedAt?: number } | null> {
   if (isOnline()) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -59,7 +60,7 @@ export async function loadOrSnapshot<T>(
   }
   try {
     const row = await offlineDb().snapshots.get(key);
-    return row ? { data: row.value as T } : null;
+    return row ? { data: row.value as T, savedAt: row.savedAt } : null;
   } catch {
     return null;
   }

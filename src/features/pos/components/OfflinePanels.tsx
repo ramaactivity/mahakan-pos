@@ -126,15 +126,12 @@ export function OfflineList() {
                         {formatIndonesianTime(new Date(r.occurredAt))}
                       </span>
                     </p>
-                    <p className="text-sm text-neutral-600">
-                      {[
-                        r.serverNumber && r.serverNumber !== r.trx?.transactionNumber
-                          ? `${r.trx?.transactionNumber ?? ""} → ${r.serverNumber}`
-                          : r.trx?.transactionNumber,
-                        r.trx?.customerName,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
+                    <p className="flex flex-wrap gap-x-1.5 text-sm text-neutral-600">
+                      <span className="whitespace-nowrap">{r.trx?.transactionNumber}</span>
+                      {r.serverNumber && r.serverNumber !== r.trx?.transactionNumber ? (
+                        <span className="whitespace-nowrap">→ {r.serverNumber}</span>
+                      ) : null}
+                      {r.trx?.customerName ? <span>· {r.trx.customerName}</span> : null}
                     </p>
                     {state === "attention" && r.lastError ? (
                       <p className="mt-1 text-sm text-danger-700">{r.lastError}</p>
@@ -148,9 +145,11 @@ export function OfflineList() {
                       variant="outline"
                       size="md"
                       className="min-h-11 shrink-0"
+                      aria-label="Cetak"
                       onClick={() => setPrinting(r)}
                     >
-                      <Printer className="size-4" aria-hidden /> Cetak
+                      <Printer className="size-4" aria-hidden />
+                      <span className="max-sm:hidden">Cetak</span>
                     </Button>
                   ) : null}
                   {state === "attention" && canRemove ? (

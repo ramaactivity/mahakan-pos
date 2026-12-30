@@ -20,6 +20,8 @@ export type SubmitResult<T> =
 export async function submitOp<T extends TransactionWithItems | Shift | null>(
   op: PosOp,
   local: T,
+  /** Why this one cannot be kept for later, when only the caller can tell. */
+  onlineOnly: string | null = null,
 ): Promise<SubmitResult<T>> {
   let behind = false;
   try {
@@ -36,7 +38,7 @@ export async function submitOp<T extends TransactionWithItems | Shift | null>(
     if (res.kind === "refused") return { status: "refused", message: res.message };
   }
 
-  const blocked = onlineOnlyReason(op);
+  const blocked = onlineOnly ?? onlineOnlyReason(op);
   if (blocked) return { status: "refused", message: blocked };
 
   try {

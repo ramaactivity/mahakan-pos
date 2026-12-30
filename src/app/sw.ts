@@ -51,11 +51,12 @@ self.addEventListener("install", (event) => {
     (async () => {
       try {
         const res = await fetch("/pos", { credentials: "same-origin" });
-        if (res.status === 200 && !res.redirected) {
-          await (await caches.open(POS_SHELL_CACHE)).put("/pos", res);
-        }
+        const cache = await caches.open(POS_SHELL_CACHE);
+        if (res.status === 200 && !res.redirected) await cache.put("/pos", res);
+        // Logged out: drop the old page, the POS stores a fresh one after login.
+        else if (res.redirected) await cache.delete("/pos");
       } catch {
-        // offline or logged out: the next visit to /pos stores it
+        // offline: the next visit to /pos stores it
       }
     })(),
   );

@@ -55,6 +55,19 @@ export function resolveOccurredAt(
   return new Date(Math.min(now.getTime(), Math.max(new Date(floor).getTime(), t)));
 }
 
+/** For audit summaries: when it really happened, if it reached us later. */
+export function offlineSuffix(occurredAt: Date | null): string {
+  if (!occurredAt) return "";
+  const at = occurredAt.toLocaleString("id-ID", {
+    timeZone: "Asia/Jakarta",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  return ` (offline, ${at} WIB)`;
+}
+
 /** Number printed on a receipt before the server has handed out a TRX number. */
 export function offlineNumber(id: string): string {
   return `OFF-${id.replace(/-/g, "").slice(0, 6).toUpperCase()}`;

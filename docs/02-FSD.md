@@ -888,45 +888,42 @@ Kembalian               3.700
 
 **Maps to PRD:** `P1-POS-014`
 
-**Purpose:** POS tetap berfungsi saat internet flaky.
+**Purpose:** POS tetap jalan seperti biasa saat internet mati, lalu mengirim sendiri saat internet kembali. (Ditulis ulang 30 Des 2026 sesuai yang berjalan.)
 
-**Connection States:**
+**Penanda di header (selalu tampil, di samping "Mahakan POS"):**
 
-| State | Indicator | Behavior |
+| State | Penanda | Arti |
 |---|---|---|
-| `online` | Dot hijau di top bar | Normal, real-time sync |
-| `degraded` | Dot kuning "Internet lambat" | Operasional normal, tapi UI show warning |
-| `offline` | Dot merah + banner "Offline Mode" | Transaksi tersimpan lokal, sync pending |
+| online | titik hijau, "Online" | Transaksi langsung tercatat di server |
+| offline | cokelat, "Offline · N tersimpan" | Transaksi disimpan di tablet |
+| sending | "Mengirim N" | Internet kembali, antrean sedang dikirim |
+| attention | merah, "N perlu dicek" | Server menolak; alasan + "Kirim ulang" ada di daftar |
 
-**Detection:**
-- `navigator.onLine` event listener
-- Ping `/api/health` setiap 30 detik
-- Jika ping fail 2x berturut: state → offline
-- Jika ping sukses setelah offline: state → online + trigger sync
+Penanda diketuk → daftar transaksi per kelompok (perlu dicek / menunggu internet / sudah terkirim), bisa cetak ulang.
 
-**Offline Behavior:**
-- **Bisa:** Buat order, add items, apply modifier, proses payment, print struk, clock in/out shift
-- **Tidak bisa:** Fetch menu baru (pakai cache), lihat real-time sold-out dari device lain, void transaksi orang lain, user management
-- **Tersimpan lokal:** transaksi, shift events, expense entries, audit log
-- **Tidak tersimpan lokal:** menu CRUD, user CRUD, settings change
+**Detection:** `navigator.onLine` + HEAD file statis tiap 20 detik (gagal 2x → offline), dan langsung offline begitu satu transaksi tidak dijawab. Saat offline dicek ulang tiap 8 detik.
 
-**Sync Process (saat online kembali):**
-1. Fetch pending queue dari IndexedDB
-2. Iterate dalam urutan: shift events → transactions → expenses → audit log
-3. POST setiap item ke API
-4. Sukses → tandai `synced_at`
-5. Gagal (conflict, validation) → tandai `sync_failed`, notify user
-6. Sync selesai → toast "Sinkronisasi selesai. X transaksi ter-sync."
+**Bisa saat offline:** buka POS lagi setelah browser ditutup atau di-refresh (login 24 jam terakhir), buka shift, jual, simpan/ubah/bayar open bill, split bill, Pesanan (status dapur), cetak struk, promo tanpa persetujuan.
+
+**Butuh internet:** tutup shift, void/refund, batal bill, bayar belakangan, compliment ber-PIN, tukar poin, diskon dengan persetujuan, tandai menu habis, keluar akun, laporan. Setiap tombolnya bilang begitu, tidak gagal diam-diam.
+
+**Cara kerja (`src/features/pos/offline`, `src/lib/offline`):**
+1. Setiap aksi uang, online maupun offline, lewat `submitOp` → `POST /api/v1/pos/ops`.
+2. ID transaksi/split/shift dibuat di tablet, jadi kiriman kedua dari aksi yang sama tidak pernah tercatat dua kali.
+3. Tidak ada jawaban → disimpan di IndexedDB, dikirim berurutan saat online dengan `occurredAt`. Tanggal transaksi = waktu kejadian, bukan waktu kirim.
+4. Nomor sementara `OFF-XXXXXX` di struk diganti nomor `TRX-…` oleh server; keduanya tampil berdampingan di daftar.
+5. Audit: `transaction.offline_sync`.
 
 **Conflict Resolution:**
-- **Menu item sold-out race:** Server validate. Jika transaksi offline pakai item yang sold-out di server, tetap accept (diasumsikan item fisik masih ada saat transaksi offline).
-- **Shift sudah ditutup di device lain:** Sangat jarang karena 1 staff per shift. Jika terjadi: user diprompt manual reconcile.
-- **Duplicate transaction number:** Client generate temporary `client_ref_id` (UUID), server yang assign `TRX-YYYY-NNNN` final.
-
-**UI Acceptance Criteria:**
-- Banner offline: fixed top, merah, "Offline Mode. X transaksi menunggu sync."
-- Indicator: dot warna + label singkat di top bar
-- Toast saat sync: progress bar (misal "3/5 transaksi ter-sync")
+- **Menu habis:** transaksi offline tetap diterima (barangnya sudah keluar).
+- **Shift sudah ditutup di perangkat lain:** jadi "perlu dicek"; "Kirim ulang" memasukkannya ke shift yang sedang terbuka, tanggal aslinya tetap.
+- **Dua perangkat membuka shift:** penjualan offline ikut shift yang sudah terbuka.
+- **Bill yang sama diubah di dua perangkat:** edit ditahan sebagai "perlu dicek"; "Kirim ulang" memakai isi dari tablet ini.
+- **Tagihan berubah setelah dibayar offline:** pembayaran tidak dicatat dengan angka lain; masuk "perlu dicek" untuk dihapus manager lalu dibayar ulang.
+- **Bill yang sudah dibayar sebagian lalu diubah:** catatan bayar sebagian dihapus dan tagihan dihitung penuh lagi (sama dengan online); nominal yang dihapus tertulis di Log Audit.
+- **Halaman ter-refresh saat menunggu jawaban server:** keranjang membawa ID transaksinya, jadi dibayar lagi tidak tercatat dua kali.
+- **Login habis:** antrean ditahan di tablet, kasir diarahkan ke layar PIN, terkirim setelah masuk.
+- Aksi pada bill yang sama selalu berurutan; satu yang ditolak menahan aksi berikutnya di bill itu saja.
 
 ---
 

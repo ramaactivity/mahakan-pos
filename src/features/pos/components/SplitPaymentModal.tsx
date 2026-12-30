@@ -84,6 +84,8 @@ export function SplitPaymentModal({
   const [breakdownLoading, setBreakdownLoading] = useState(true);
   const [splitKind, setSplitKind] = useState<SplitKind>("nominal");
   const [amountInput, setAmountInput] = useState("");
+  /** Which number the keypad is typing into. */
+  const [field, setField] = useState<"amount" | "cash">("amount");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
   const [cashInput, setCashInput] = useState("");
   /** transactionItemId → qty selected for THIS split. */
@@ -102,10 +104,10 @@ export function SplitPaymentModal({
     }
     if (initKeyRef.current === bill.id) return;
     initKeyRef.current = bill.id;
-    let cancelled = false;
     setBreakdownLoading(true);
     setSplitKind("nominal");
     setAmountInput("");
+    setField("amount");
     setPaymentMethod("cash");
     setCashInput("");
     setPerMenuQty({});
@@ -113,13 +115,12 @@ export function SplitPaymentModal({
     setSubmitting(false);
     void (async () => {
       const res = await loadBreakdown(bill);
-      if (cancelled) return;
+      // Not a cleanup flag: a refreshed `bill` re-runs this effect mid-load,
+      // and that must not throw the answer for the same bill away.
+      if (initKeyRef.current !== bill.id) return;
       setBreakdown(res);
       setBreakdownLoading(false);
     })();
-    return () => {
-      cancelled = true;
-    };
   }, [open, bill]);
 
   // Per-menu computed amount = sum(unpaid items × unit price + modifiers).
@@ -147,6 +148,8 @@ export function SplitPaymentModal({
       : 0;
 
   const remaining = breakdown?.remainingAmount ?? bill?.total ?? 0;
+  const keypadTarget: "amount" | "cash" =
+    splitKind === "nominal" && (paymentMethod !== "cash" || field === "amount") ? "amount" : "cash";
   const willClose = effectiveAmount >= remaining && effectiveAmount > 0;
 
   function setItemQty(itemId: string, q: number, max: number) {
@@ -252,6 +255,7 @@ export function SplitPaymentModal({
       // Ready for the next guest: what is left, not what was left.
       setBreakdown(splitBreakdownOf(res.data));
       setAmountInput("");
+      setField("amount");
       setCashInput("");
       setPerMenuQty({});
     }
@@ -471,10 +475,15 @@ export function SplitPaymentModal({
                     </button>
                   ) : null}
                 </div>
-                <div
+                <button
+                  type="button"
+                  onClick={() => setField("amount")}
+                  disabled={submitting}
+                  aria-label={`Nominal dibayar: ${formatRupiah(parsedAmount)}`}
                   className={cn(
-                    "mt-1.5 flex h-14 items-center justify-end rounded-xl border-2 px-4 transition-colors touch:h-12",
+                    "mt-1.5 flex h-14 w-full items-center justify-end rounded-xl border-2 px-4 transition-colors touch:h-12",
                     submitting && "opacity-60",
+                    keypadTarget === "amount" && "ring-2 ring-mahakan-green-700 ring-offset-1",
                     parsedAmount === 0
                       ? "border-neutral-300 bg-white"
                       : parsedAmount > remaining
@@ -490,10 +499,10 @@ export function SplitPaymentModal({
                     </span>
                   ) : (
                     <span className="font-mono text-base text-neutral-400 touch:text-sm">
-                      Tap angka di numpad
+                      Ketik nominal di tombol angka
                     </span>
                   )}
-                </div>
+                </button>
               </section>
             ) : (
               <section className="rounded-lg border border-neutral-200 bg-white p-3">
@@ -570,20 +579,22 @@ export function SplitPaymentModal({
               </div>
             </section>
 
-            {/* Cash numpad OR non-cash instruction */}
-            {paymentMethod === "cash" ? (
-              <CashInputPanel
+            {/* Keypad: the split amount, and the cash handed over */}
+            {paymentMethod === "cash" || splitKind === "nominal" ? (
+              <KeypadPanel
+                isCash={paymentMethod === "cash"}
+                target={keypadTarget}
+                setField={setField}
                 setCashInput={setCashInput}
                 parsedCash={parsedCash}
                 cashChange={cashChange}
                 cashSufficient={cashSufficient}
                 effectiveAmount={effectiveAmount}
-                splitKind={splitKind}
                 setAmountInput={setAmountInput}
-                amountInput={amountInput}
                 submitting={submitting}
               />
-            ) : effectiveAmount > 0 ? (
+            ) : null}
+            {paymentMethod === "cash" ? null : effectiveAmount > 0 ? (
               <section className="flex flex-col items-center gap-2 rounded-xl border border-info-300 bg-info-100/40 p-4 text-center">
                 <CheckCircle2
                   className="size-8 text-info-500"
@@ -602,7 +613,7 @@ export function SplitPaymentModal({
             ) : (
               <section className="rounded-md border border-warning-300 bg-warning-100/40 p-3 text-xs text-warning-500">
                 Tentukan nominal split dulu di {splitKind === "nominal"
-                  ? "numpad"
+                  ? "tombol angka"
                   : "kolom kiri (pilih item)"}.
               </section>
             )}
@@ -695,33 +706,29 @@ function MethodTile({
   );
 }
 
-function CashInputPanel({
+function KeypadPanel({
+  isCash,
+  target,
+  setField,
   setCashInput,
   parsedCash,
   cashChange,
   cashSufficient,
   effectiveAmount,
-  splitKind,
-  amountInput,
   setAmountInput,
   submitting,
 }: {
+  isCash: boolean;
+  target: "amount" | "cash";
+  setField: (f: "amount" | "cash") => void;
   setCashInput: React.Dispatch<React.SetStateAction<string>>;
   parsedCash: number;
   cashChange: number;
   cashSufficient: boolean;
   effectiveAmount: number;
-  splitKind: SplitKind;
-  amountInput: string;
   setAmountInput: React.Dispatch<React.SetStateAction<string>>;
   submitting: boolean;
 }) {
-  /** Hook into numpad — kalau splitKind=nominal, numpad isi amountInput
-   *  dulu (kalau belum ada). Kalau sudah ada, isi cashInput. Ini supaya
-   *  satu numpad bisa dipakai untuk dua field. */
-  const target: "amount" | "cash" =
-    splitKind === "nominal" && amountInput === "" ? "amount" : "cash";
-
   function appendDigit(d: string) {
     if (target === "amount") setAmountInput((s) => s + d);
     else setCashInput((s) => s + d);
@@ -734,63 +741,70 @@ function CashInputPanel({
 
   function setQuick(amt: number) {
     setCashInput(String(amt));
+    setField("cash");
   }
 
   return (
     <section className="flex flex-col gap-2">
-      {/* Cash display */}
-      <div className="flex items-center justify-between text-xs text-neutral-500">
-        <span>
-          Tunai diterima
-          {target === "amount" ? " (numpad isi nominal split dulu)" : ""}
-        </span>
-        {parsedCash > 0 && effectiveAmount > 0 ? (
-          cashSufficient ? (
-            <span className="font-mono font-semibold text-success-500">
-              Kembali {formatRupiah(cashChange)}
-            </span>
-          ) : (
-            <span className="font-mono font-semibold text-danger-500">
-              Kurang {formatRupiah(effectiveAmount - parsedCash)}
-            </span>
-          )
-        ) : null}
-      </div>
-      <div
-        className={cn(
-          "flex h-14 items-center justify-end rounded-xl border-2 px-4 transition-colors touch:h-12",
-          submitting && "opacity-60",
-          parsedCash === 0
-            ? "border-neutral-300 bg-white"
-            : cashSufficient && effectiveAmount > 0
-              ? "border-success-500 bg-success-100"
-              : "border-warning-500 bg-warning-100",
-        )}
-      >
-        {parsedCash > 0 ? (
-          <span className="font-mono text-2xl font-bold tabular-nums text-neutral-900 touch:text-xl">
-            {formatRupiah(parsedCash)}
-          </span>
-        ) : (
-          <span className="font-mono text-base text-neutral-400 touch:text-sm">
-            Tap numpad atau quick amount
-          </span>
-        )}
-      </div>
-
-      <div className="grid grid-cols-4 gap-1.5">
-        {QUICK_AMOUNTS.map((amt) => (
+      {isCash ? (
+        <>
+          {/* Cash display */}
+          <div className="flex items-center justify-between text-xs text-neutral-500">
+            <span>Tunai diterima</span>
+            {parsedCash > 0 && effectiveAmount > 0 ? (
+              cashSufficient ? (
+                <span className="font-mono font-semibold text-success-500">
+                  Kembali {formatRupiah(cashChange)}
+                </span>
+              ) : (
+                <span className="font-mono font-semibold text-danger-500">
+                  Kurang {formatRupiah(effectiveAmount - parsedCash)}
+                </span>
+              )
+            ) : null}
+          </div>
           <button
-            key={amt}
             type="button"
-            onClick={() => setQuick(amt)}
+            onClick={() => setField("cash")}
             disabled={submitting}
-            className="rounded-lg border border-neutral-300 bg-white py-1.5 text-sm font-medium hover:bg-neutral-100 active:scale-95 disabled:opacity-50"
+            aria-label={`Tunai diterima: ${formatRupiah(parsedCash)}`}
+            className={cn(
+              "flex h-14 w-full items-center justify-end rounded-xl border-2 px-4 transition-colors touch:h-12",
+              submitting && "opacity-60",
+              target === "cash" && "ring-2 ring-mahakan-green-700 ring-offset-1",
+              parsedCash === 0
+                ? "border-neutral-300 bg-white"
+                : cashSufficient && effectiveAmount > 0
+                  ? "border-success-500 bg-success-100"
+                  : "border-warning-500 bg-warning-100",
+            )}
           >
-            {formatRupiah(amt).replace("Rp ", "")}
+            {parsedCash > 0 ? (
+              <span className="font-mono text-2xl font-bold tabular-nums text-neutral-900 touch:text-xl">
+                {formatRupiah(parsedCash)}
+              </span>
+            ) : (
+              <span className="font-mono text-base text-neutral-400 touch:text-sm">
+                Tap di sini, lalu ketik uang yang diterima
+              </span>
+            )}
           </button>
-        ))}
-      </div>
+
+          <div className="grid grid-cols-4 gap-1.5">
+            {QUICK_AMOUNTS.map((amt) => (
+              <button
+                key={amt}
+                type="button"
+                onClick={() => setQuick(amt)}
+                disabled={submitting}
+                className="rounded-lg border border-neutral-300 bg-white py-1.5 text-sm font-medium hover:bg-neutral-100 active:scale-95 disabled:opacity-50"
+              >
+                {formatRupiah(amt).replace("Rp ", "")}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
 
       {/* Numpad */}
       <div className="grid grid-cols-3 gap-1.5">

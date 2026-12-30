@@ -306,6 +306,7 @@ import {
   startOfWibDayUtc,
   todayWibYmd,
   offlineNumber,
+  offlineSuffix,
   resolveOccurredAt,
 } from "./helpers";
 import { validateCreateTransaction } from "./validation";
@@ -573,6 +574,25 @@ export async function createTransaction(
         "DUPLICATE_MISMATCH",
         `Transaksi ini sudah tersimpan sebagai ${idempotentExisting.transactionNumber} dengan total berbeda. Cek dulu di Riwayat.`,
       );
+    }
+    /* The cart came back after a reload although it was recorded: paying it
+     * in another way must not look as if that went through. */
+    if (opts.op && !replay) {
+      if (!opts.deferStock && idempotentExisting.status === "open") {
+        return fail(
+          "DUPLICATE_MISMATCH",
+          `Pesanan ini sudah tersimpan sebagai bill ${idempotentExisting.transactionNumber}. Bayar dari Bill Aktif, lalu batalkan keranjang ini.`,
+        );
+      }
+      if (
+        idempotentExisting.status !== "open" &&
+        (opts.deferStock || idempotentExisting.paymentMethod !== v.paymentMethod)
+      ) {
+        return fail(
+          "DUPLICATE_MISMATCH",
+          `Pesanan ini sudah dibayar dan tersimpan sebagai ${idempotentExisting.transactionNumber}. Cek di Riwayat, lalu batalkan keranjang ini.`,
+        );
+      }
     }
     const full = await fetchTransactionById(idempotentExisting.id);
     if (full) return ok(full);
@@ -2520,6 +2540,20 @@ export async function editOpenBill(
       `Hanya open bill yang bisa di-edit (status saat ini: ${current.status})`,
     );
   }
+  /* An edit replaces every line and drops partial payments. Doing that to a
+   * bill another device changed meanwhile would erase that work unseen. */
+  if (v.baseIds && !opts.op?.retry) {
+    const base = new Set(v.baseIds);
+    const now = [...current.items, ...(current.splits ?? [])];
+    if (now.length !== base.size || now.some((r) => !base.has(r.id))) {
+      return fail(
+        "BILL_CHANGED",
+        replay
+          ? "Bill ini juga diubah di perangkat lain. Cek isinya dulu. Kirim ulang untuk memakai isi dari tablet ini."
+          : "Bill ini baru saja diubah di perangkat lain. Buka lagi dari Bill Aktif, lalu ulangi perubahannya.",
+      );
+    }
+  }
   if (current.deferredAt) {
     return fail(
       "BUSINESS_RULE_VIOLATION",
@@ -2915,10 +2949,14 @@ export async function editOpenBill(
     const itemDiff = diffAuditLines(beforeLines, afterLines);
     const totalDelta = validation.recomputedTotal - current.total;
     const rp = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
+    const droppedSplits = current.splits ?? [];
     const summaryParts = [
       `Edit open bill ${current.transactionNumber}: total ${rp(current.total)} → ${rp(validation.recomputedTotal)}${totalDelta < 0 ? ` (TURUN ${rp(-totalDelta)})` : totalDelta > 0 ? ` (naik ${rp(totalDelta)})` : ""}`,
       itemDiff.removed.length ? `hapus ${formatChanges(itemDiff.removed)}` : "",
       itemDiff.added.length ? `tambah ${formatChanges(itemDiff.added)}` : "",
+      droppedSplits.length
+        ? `hapus catatan bayar sebagian ${rp(droppedSplits.reduce((s, p) => s + p.amount, 0))}`
+        : "",
       `alasan: ${v.editReason}`,
     ].filter(Boolean);
 
@@ -2929,7 +2967,7 @@ export async function editOpenBill(
       entityType: "transaction",
       entityId: v.transactionId,
       payload: {
-        summary: summaryParts.join(" — ") + crewSuffix(editCrew),
+        summary: summaryParts.join(" — ") + offlineSuffix(replay) + crewSuffix(editCrew),
         before: {
           itemCount: current.items.length,
           total: current.total,
@@ -2951,6 +2989,11 @@ export async function editOpenBill(
           totalDelta,
           removed: itemDiff.removed,
           added: itemDiff.added,
+          droppedSplits: droppedSplits.map((p) => ({
+            amount: p.amount,
+            paymentMethod: p.paymentMethod,
+            createdAt: p.createdAt,
+          })),
           billOpenedAt: current.createdAt,
           minutesSinceOpened: Math.round(
             (Date.now() - new Date(current.createdAt).getTime()) / 60000,
@@ -3184,6 +3227,19 @@ export async function closeOpenBill(
   const remaining = breakdown.remainingAmount;
   const hasPriorSplits = breakdown.totalPaid > 0;
 
+  const dueChanged = (due: number) =>
+    fail(
+      "AMOUNT_CHANGED",
+      `Tagihan bill ini sekarang Rp${due.toLocaleString("id-ID")}, bukan Rp${(input.expectedDue ?? 0).toLocaleString("id-ID")}. ${
+        replay
+          ? "Minta manager menghapus catatan ini dari daftar, lalu bayar ulang dari Bill Aktif."
+          : "Tutup layar ini, lalu buka lagi billnya."
+      }`,
+    );
+  if (input.expectedDue !== undefined && input.expectedDue !== remaining) {
+    return dueChanged(remaining);
+  }
+
   // Cash math validation — pakai remaining, bukan total.
   if (input.paymentMethod === "cash") {
     if (input.cashReceived === null || input.cashReceived < remaining) {
@@ -3324,6 +3380,9 @@ export async function closeOpenBill(
       const freshPaid = Number(freshPaidAgg[0]?.total ?? 0);
       const freshRemaining = Math.max(0, locked.total - freshPaid);
       const freshHasPriorSplits = freshPaid > 0;
+      if (input.expectedDue !== undefined && input.expectedDue !== freshRemaining) {
+        throw new Error(`AMOUNT_CHANGED:${freshRemaining}`);
+      }
 
       if (input.paymentMethod === "cash") {
         if (
@@ -3438,6 +3497,9 @@ export async function closeOpenBill(
         "Bill sudah ditutup oleh kasir lain. Refresh untuk lihat status terbaru.",
       );
     }
+    if (msg.startsWith("AMOUNT_CHANGED:")) {
+      return dueChanged(Number(msg.slice("AMOUNT_CHANGED:".length)));
+    }
     if (msg.startsWith("INSUFFICIENT_CASH:")) {
       const remain = msg.slice("INSUFFICIENT_CASH:".length);
       return fail(
@@ -3457,7 +3519,7 @@ export async function closeOpenBill(
     entityType: "transaction",
     entityId: input.transactionId,
     payload: {
-      summary: `Close open bill ${current.transactionNumber} via ${input.paymentMethod} (Rp${current.total.toLocaleString("id-ID")})${input.paymentMethod === "cash" ? ` — terima Rp${(input.cashReceived ?? 0).toLocaleString("id-ID")}, kembali Rp${(cashChange ?? 0).toLocaleString("id-ID")}` : ""} — ${formatChanges(toAuditLines(current.items))}${crewSuffix(closeCrew)}`,
+      summary: `Close open bill ${current.transactionNumber} via ${input.paymentMethod} (Rp${current.total.toLocaleString("id-ID")})${input.paymentMethod === "cash" ? ` — terima Rp${(input.cashReceived ?? 0).toLocaleString("id-ID")}, kembali Rp${(cashChange ?? 0).toLocaleString("id-ID")}` : ""} — ${formatChanges(toAuditLines(current.items))}${offlineSuffix(replay)}${crewSuffix(closeCrew)}`,
       context: {
         transactionNumber: current.transactionNumber,
         paymentMethod: input.paymentMethod,
@@ -4239,7 +4301,7 @@ export async function addSplitPayment(
       entityType: "transaction",
       entityId: v.transactionId,
       payload: {
-        summary: `Split ${v.splitKind} Rp${v.amount.toLocaleString("id-ID")} via ${v.paymentMethod} pada ${current.transactionNumber}${crewSuffix(splitCrew)}`,
+        summary: `Split ${v.splitKind} Rp${v.amount.toLocaleString("id-ID")} via ${v.paymentMethod} pada ${current.transactionNumber}${offlineSuffix(replay)}${crewSuffix(splitCrew)}`,
         context: {
           transactionNumber: current.transactionNumber,
           amount: v.amount,

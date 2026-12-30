@@ -288,9 +288,11 @@ export const closeOpenBillSchema = z.object({
     "card_other",
   ]),
   cashReceived: moneySchema.nullable(),
+  expectedDue: moneySchema.optional(),
 });
 
 export const editOpenBillSchema = z.object({
+  baseIds: z.array(z.uuid()).max(200).optional(),
   /** Sesi AE-235 — crew (employees.id) serving this action. */
   crewId: z.uuid().nullish(),
   transactionId: z.uuid(),
