@@ -28,6 +28,12 @@ const WRITE_CHARACTERISTIC_UUID = "00002af1-0000-1000-8000-00805f9b34fb";
 const STORAGE_KEY = "mahakan-pos.bluetooth.device-id";
 const CHUNK_SIZE = 180;
 const INTER_CHUNK_DELAY_MS = 20;
+// Android often refuses the first connect right after a drop. Retry quick
+// refusals only: a printer that is off takes ~30s to time out, and repeating
+// that would keep a customer waiting.
+const CONNECT_ATTEMPTS = 3;
+const CONNECT_RETRY_WINDOW_MS = 8_000;
+const CONNECT_RETRY_DELAY_MS = 700;
 
 // Minimal Web Bluetooth surface — TS lib.dom has these only in newer
 // versions / behind opt-in flags. Inlining keeps deps small and explicit.
@@ -91,6 +97,8 @@ export function isPairCancelled(e: unknown): boolean {
 export class PrinterClient {
   private device: BluetoothDevice | null = null;
   private characteristic: BluetoothRemoteGATTCharacteristic | null = null;
+  private connecting: { device: BluetoothDevice; done: Promise<void> } | null =
+    null;
   private listeners = new Set<(s: PrinterStatus) => void>();
   private status: PrinterStatus = {
     state: "idle",
@@ -219,32 +227,65 @@ export class PrinterClient {
     }
     if (this.characteristic && this.device.gatt?.connected) return;
 
+    // Pre-warm and print can overlap; a second attempt would cut off the first.
     const device = this.device;
-    this.setStatus({ state: "connecting", error: null });
-    try {
-      const server = await device.gatt!.connect();
-      const service = await server.getPrimaryService(SERVICE_UUID);
-      const ch = await service.getCharacteristic(WRITE_CHARACTERISTIC_UUID);
-      this.characteristic = ch;
-
-      device.addEventListener("gattserverdisconnected", () => {
-        // Late event from a replaced printer must not drop the current link.
-        if (this.device !== device) return;
-        this.characteristic = null;
-        this.setStatus({ state: "idle" });
+    if (this.connecting?.device !== device) {
+      const done = this.openLink(device).finally(() => {
+        if (this.connecting?.done === done) this.connecting = null;
       });
-
-      this.setStatus({ state: "connected" });
-    } catch (e) {
-      const raw = e instanceof Error ? e.message : "Connect gagal";
-      const message = /not found|no device|gatt server is disconnected/i.test(
-        raw,
-      )
-        ? "Printer tidak ketemu. Cek printer on + Bluetooth tablet aktif."
-        : `Gagal connect ke printer (${truncate(raw, 80)})`;
-      this.setStatus({ state: "error", error: message });
-      throw new Error(message);
+      this.connecting = { device, done };
     }
+    return this.connecting.done;
+  }
+
+  private async openLink(device: BluetoothDevice): Promise<void> {
+    this.setStatus({ state: "connecting", error: null });
+    const startedAt = Date.now();
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const server = await device.gatt!.connect();
+        const service = await server.getPrimaryService(SERVICE_UUID);
+        const ch = await service.getCharacteristic(WRITE_CHARACTERISTIC_UUID);
+        if (this.device !== device) {
+          throw new Error("Printer diganti saat menyambung");
+        }
+        this.characteristic = ch;
+        break;
+      } catch (e) {
+        // Release a half-open link: a printer that still thinks it is
+        // connected stops advertising and disappears from the chooser.
+        device.gatt?.disconnect();
+        if (
+          this.device === device &&
+          attempt < CONNECT_ATTEMPTS &&
+          Date.now() - startedAt < CONNECT_RETRY_WINDOW_MS
+        ) {
+          await new Promise((resolve) =>
+            setTimeout(resolve, CONNECT_RETRY_DELAY_MS * attempt),
+          );
+          continue;
+        }
+        const raw = e instanceof Error ? e.message : "Connect gagal";
+        const message = /not found|no device|gatt server is disconnected/i.test(
+          raw,
+        )
+          ? "Printer tidak ketemu. Cek printer on + Bluetooth tablet aktif."
+          : `Gagal connect ke printer (${truncate(raw, 80)})`;
+        if (this.device === device) {
+          this.setStatus({ state: "error", error: message });
+        }
+        throw new Error(message);
+      }
+    }
+
+    device.addEventListener("gattserverdisconnected", () => {
+      // Late event from a replaced printer or an earlier link must not drop
+      // the current one.
+      if (this.device !== device || device.gatt?.connected) return;
+      this.characteristic = null;
+      this.setStatus({ state: "idle" });
+    });
+    this.setStatus({ state: "connected" });
   }
 
   /**

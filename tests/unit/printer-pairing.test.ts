@@ -1,18 +1,23 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PrinterClient } from "@/lib/printer/bluetooth";
 
-function fakePrinter(name: string, connectError?: string) {
+/** `failures`: how many connects are refused before one works. */
+function fakePrinter(name: string, failures = 0, failAt: "link" | "service" = "link") {
   const device = Object.assign(new EventTarget(), {
     id: name,
     name,
     gatt: {
       connected: false,
+      attempts: 0,
       async connect() {
-        if (connectError) throw new Error(connectError);
+        this.attempts++;
+        if (failAt === "link" && this.attempts <= failures)
+          throw new Error("Connection attempt failed.");
         this.connected = true;
         return this;
       },
       disconnect() {
+        if (!this.connected) return;
         this.connected = false;
         // Chrome delivers this event asynchronously.
         setTimeout(() =>
@@ -20,6 +25,8 @@ function fakePrinter(name: string, connectError?: string) {
         );
       },
       async getPrimaryService() {
+        if (failAt === "service" && this.attempts <= failures)
+          throw new Error("GATT Error Unknown.");
         return { getCharacteristic: async () => ({ writeValue: vi.fn() }) };
       },
     },
@@ -55,7 +62,7 @@ describe("PrinterClient.pair", () => {
   });
 
   it("rejects when the printer is picked but unreachable, and keeps it for retry", async () => {
-    stubChooser(fakePrinter("RPP02", "Connection attempt failed."));
+    stubChooser(fakePrinter("RPP02", Infinity));
     const client = new PrinterClient();
     await expect(client.pair()).rejects.toThrow(/Gagal connect ke printer/);
     expect(client.getStatus().state).toBe("error");
@@ -98,5 +105,59 @@ describe("PrinterClient.pair", () => {
       state: "connected",
       deviceName: "BARU",
     });
+  });
+});
+
+describe("PrinterClient.connect after a drop", () => {
+  async function pairedThenDropped(printer: ReturnType<typeof fakePrinter>) {
+    stubChooser(printer);
+    const client = new PrinterClient();
+    await client.pair();
+    printer.gatt.disconnect();
+    await new Promise((r) => setTimeout(r, 5));
+    expect(client.getStatus().state).toBe("idle");
+    printer.gatt.attempts = 0;
+    return client;
+  }
+
+  it("retries when Android refuses the first connect", async () => {
+    const printer = fakePrinter("RPP02");
+    const client = await pairedThenDropped(printer);
+    const connect = printer.gatt.connect;
+    printer.gatt.connect = vi
+      .fn(connect)
+      .mockRejectedValueOnce(new Error("Connection attempt failed."));
+    await client.connect();
+    expect(client.getStatus().state).toBe("connected");
+  });
+
+  it("releases a half-open link so the printer shows up in the chooser again", async () => {
+    const printer = fakePrinter("RPP02", Infinity, "service");
+    stubChooser(printer);
+    const client = new PrinterClient();
+    await expect(client.pair()).rejects.toThrow(/Gagal connect/);
+    expect(printer.gatt.connected).toBe(false);
+  });
+
+  it("does not repeat a slow timeout while a customer waits", async () => {
+    const printer = fakePrinter("RPP02");
+    const client = await pairedThenDropped(printer);
+    const start = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+    printer.gatt.connect = vi.fn(async () => {
+      clock.mockReturnValue(start + 30_000);
+      throw new Error("Connection attempt failed.");
+    });
+    await expect(client.connect()).rejects.toThrow();
+    clock.mockRestore();
+    expect(printer.gatt.connect).toHaveBeenCalledTimes(1);
+  });
+
+  it("shares one attempt between pre-warm and print", async () => {
+    const printer = fakePrinter("RPP02");
+    const client = await pairedThenDropped(printer);
+    await Promise.all([client.prewarm(), client.send(new Uint8Array([1]))]);
+    expect(printer.gatt.attempts).toBe(1);
+    expect(client.isConnected()).toBe(true);
   });
 });

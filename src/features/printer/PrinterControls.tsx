@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bluetooth, Printer } from "lucide-react";
+import { Bluetooth, Printer, RefreshCw } from "lucide-react";
 import { Badge, Button, toast } from "@/components/ui";
 import {
   getPrinterClient,
@@ -83,6 +83,18 @@ export function PrinterControls() {
     toast.error(raw.length > 100 ? raw.slice(0, 100) + "…" : raw);
   }
 
+  async function onReconnect() {
+    setBusy(true);
+    try {
+      await getPrinterClient().connect();
+      toast.success("Printer tersambung");
+    } catch (e) {
+      handlePairError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function onTestPrint() {
     setBusy(true);
     try {
@@ -148,18 +160,25 @@ export function PrinterControls() {
         <Button onClick={onPair} loading={busy} variant="outline">
           <Bluetooth className="size-4" aria-hidden /> Pair Printer
         </Button>
-        <Button
-          onClick={onTestPrint}
-          loading={busy}
-          disabled={!status.deviceName}
-        >
-          <Printer className="size-4" aria-hidden /> Test Print
-        </Button>
+        {status.deviceName && status.state !== "connected" ? (
+          <Button onClick={onReconnect} loading={busy}>
+            <RefreshCw className="size-4" aria-hidden /> Sambungkan Lagi
+          </Button>
+        ) : (
+          <Button
+            onClick={onTestPrint}
+            loading={busy}
+            disabled={!status.deviceName}
+          >
+            <Printer className="size-4" aria-hidden /> Test Print
+          </Button>
+        )}
       </div>
 
       <p className="text-xs text-neutral-500">
         Setelah pair, printer akan otomatis cetak struk saat transaksi
-        sukses. Test print mengirim 1 baris dummy untuk verifikasi.
+        sukses. Kalau terputus, tap Sambungkan Lagi. Tidak perlu pair ulang
+        selama halaman ini belum dimuat ulang.
       </p>
 
       <details className="text-xs text-neutral-500">
@@ -196,6 +215,6 @@ function StatusBadge({ status }: { status: PrinterStatus }) {
   if (status.state === "connecting") return <Badge variant="info">Menyambungkan…</Badge>;
   if (status.state === "pairing") return <Badge variant="info">Pairing…</Badge>;
   if (status.state === "error") return <Badge variant="danger">Error</Badge>;
-  if (status.deviceName) return <Badge variant="neutral">Idle</Badge>;
+  if (status.deviceName) return <Badge variant="warning">Terputus</Badge>;
   return <Badge variant="warning">Belum di-pair</Badge>;
 }
