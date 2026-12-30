@@ -81,7 +81,14 @@ export function isWebBluetoothSupported(): boolean {
   );
 }
 
-class PrinterClient {
+/** True when the user closed Chrome's device chooser without picking one. */
+export function isPairCancelled(e: unknown): boolean {
+  return (
+    e instanceof Error && /(user|chooser) cancell?ed|nodevice/i.test(e.message)
+  );
+}
+
+export class PrinterClient {
   private device: BluetoothDevice | null = null;
   private characteristic: BluetoothRemoteGATTCharacteristic | null = null;
   private listeners = new Set<(s: PrinterStatus) => void>();
@@ -111,6 +118,10 @@ class PrinterClient {
   /**
    * Trigger pairing UI. Must be called from a user-gesture event handler
    * (button onClick) or browser will reject. Persists device id on success.
+   *
+   * Resolves only after the GATT link is actually open, so "paired" never
+   * hides a printer that cannot be reached. If connecting fails the chosen
+   * device is kept, so the next print can retry without the chooser.
    *
    * Sesi P fix: pakai filter `services + namePrefix` untuk show ONLY thermal
    * printer yang advertise SERVICE_UUID atau punya nama familiar (BT, RPP,
@@ -165,6 +176,7 @@ class PrinterClient {
         requestOptions,
       )) as BluetoothDevice;
 
+      if (this.device && this.device !== device) await this.disconnect();
       this.device = device;
       try {
         if (device.id && typeof localStorage !== "undefined") {
@@ -178,10 +190,17 @@ class PrinterClient {
         deviceName: device.name ?? "Unknown printer",
       });
     } catch (e) {
-      const message = e instanceof Error ? e.message : "Pairing dibatalkan";
+      if (isPairCancelled(e)) {
+        // Closing the chooser is not a failure; any earlier printer still works.
+        this.setStatus({ state: this.isConnected() ? "connected" : "idle" });
+        throw e;
+      }
+      const message = e instanceof Error ? e.message : "Pairing gagal";
       this.setStatus({ state: "error", error: message });
       throw e;
     }
+    await this.connect();
+    this.setStatus({ state: "connected" });
   }
 
   /** Escape hatch: filter terlalu strict, izinkan user pilih device apapun.
@@ -200,14 +219,17 @@ class PrinterClient {
     }
     if (this.characteristic && this.device.gatt?.connected) return;
 
+    const device = this.device;
     this.setStatus({ state: "connecting", error: null });
     try {
-      const server = await this.device.gatt!.connect();
+      const server = await device.gatt!.connect();
       const service = await server.getPrimaryService(SERVICE_UUID);
       const ch = await service.getCharacteristic(WRITE_CHARACTERISTIC_UUID);
       this.characteristic = ch;
 
-      this.device.addEventListener("gattserverdisconnected", () => {
+      device.addEventListener("gattserverdisconnected", () => {
+        // Late event from a replaced printer must not drop the current link.
+        if (this.device !== device) return;
         this.characteristic = null;
         this.setStatus({ state: "idle" });
       });
